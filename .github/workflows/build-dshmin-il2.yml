@@ -1,18 +1,10 @@
 name: build-dshmin-il2
 
-# 第五颗探针：libdshmin-il2.so —— 完整走通 il2cpp 调用链，只读地址不改指针
-# 前提（已由四颗探针确立）：
-#   dlopen libil2cpp → SIGKILL；纯心跳 → 活 60s；dlopen(NULL)/RTLD_DEFAULT → 符号 0x0；
-#   dl_iterate_phdr + 手工 ELF 解析 → 符号全拿到且不被杀。
-# 这颗探针要验证的链路：
-#   il2cpp_domain_get
-#     → il2cpp_domain_get_assemblies
-#       → il2cpp_assembly_get_image → il2cpp_image_get_name（先列出所有 image 名）
-#         → il2cpp_class_from_name(img, "UnityEngine", "Time")
-#           → il2cpp_class_get_method_from_name(cls, "set_timeScale", 1)
-#             → 打印 MethodInfo* 和它的第一个字段 methodPointer（只读，不修改）
-# 成功判据：能找到 UnityEngine.CoreModule、找到 Time 类、set_timeScale 的 methodPointer 非 0。
-# 这一步过了才敢做 metahook（改 methodPointer），否则结构体偏移不对会直接崩。
+# 第五颗探针 v2：libdshmin-il2.so —— 修 .dll 后缀匹配，走通到 Time.set_timeScale
+# v1 结果（已验证）：domain=0x7020e12fc0 assemblies=73，image[7]=UnityEngine.CoreModule.dll
+#   —— 但代码里比较的是 "UnityEngine.CoreModule"（无 .dll），所以没进 Time 分支。
+#   domain 地址与 Hachimi 日志里的 symbols: attached dom=0x7020e12fc0 完全一致 → 手工解析结果可信。
+# v2 改动：strncmp 前缀匹配；先扫全表定位 CoreModule 下标，再单独取 image 找 Time 类。
 on:
   push:
     paths:
@@ -114,38 +106,29 @@ jobs:
               return NULL;
           }
 
-          static Il2CppDomain *(*f_domain_get)(void);
-          static const char *(*f_image_get_name)(const Il2CppImage *);
-          static const char *(*f_class_get_name)(Il2CppClass *);
-          static const char *(*f_class_get_namespace)(Il2CppClass *);
-
           static void *worker(void *arg) {
               (void)arg;
               sleep(12);
               dl_iterate_phdr(phdr_cb, NULL);
               LOGI("base=%p", g_base);
-              if (!g_base) { LOGI("no libil2cpp"); goto hb; }
+              if (!g_base) goto hb;
 
-              f_domain_get = elf_find_sym(g_base, "il2cpp_domain_get");
-              f_image_get_name = elf_find_sym(g_base, "il2cpp_image_get_name");
-              f_class_get_name = elf_find_sym(g_base, "il2cpp_class_get_name");
-              f_class_get_namespace = elf_find_sym(g_base, "il2cpp_class_get_namespace");
+              Il2CppDomain *(*f_domain_get)(void) = elf_find_sym(g_base, "il2cpp_domain_get");
               const Il2CppAssembly **(*f_get_asms)(const Il2CppDomain *, size_t *) =
                   elf_find_sym(g_base, "il2cpp_domain_get_assemblies");
-              Il2CppImage *(*f_asm_image)(const Il2CppAssembly *) =
-                  elf_find_sym(g_base, "il2cpp_assembly_get_image");
+              Il2CppImage *(*f_asm_image)(const Il2CppAssembly *) = elf_find_sym(g_base, "il2cpp_assembly_get_image");
+              const char *(*f_image_get_name)(const Il2CppImage *) = elf_find_sym(g_base, "il2cpp_image_get_name");
               Il2CppClass *(*f_class_from_name)(const Il2CppImage *, const char *, const char *) =
                   elf_find_sym(g_base, "il2cpp_class_from_name");
               MethodInfo *(*f_method_from_name)(Il2CppClass *, const char *, int) =
                   elf_find_sym(g_base, "il2cpp_class_get_method_from_name");
+              MethodInfo *(*f_method_from_name2)(Il2CppClass *, const char *, int) =
+                  elf_find_sym(g_base, "il2cpp_class_get_methods_from_name");
 
-              LOGI("fn domain_get=%p get_asms=%p asm_image=%p image_name=%p class_from_name=%p method_from_name=%p",
-                   f_domain_get, f_get_asms, f_asm_image, f_image_get_name, f_class_from_name, f_method_from_name);
-
-              if (!f_domain_get || !f_get_asms || !f_asm_image || !f_image_get_name || !f_class_from_name || !f_method_from_name) {
-                  LOGI("missing core symbols, abort chain");
+              LOGI("fn dom=%p asms=%p img=%p nm=%p cfn=%p mfn=%p", f_domain_get, f_get_asms, f_asm_image,
+                   f_image_get_name, f_class_from_name, f_method_from_name);
+              if (!f_domain_get || !f_get_asms || !f_asm_image || !f_image_get_name || !f_class_from_name || !f_method_from_name)
                   goto hb;
-              }
 
               Il2CppDomain *dom = f_domain_get();
               size_t n = 0;
@@ -153,25 +136,40 @@ jobs:
               LOGI("domain=%p assemblies=%zu", dom, n);
               if (!asms || n == 0) goto hb;
 
-              int shown = 0;
+              int core = -1, unity_hits = 0;
               for (size_t i = 0; i < n; i++) {
                   Il2CppImage *img = f_asm_image(asms[i]);
                   if (!img) continue;
                   const char *nm = f_image_get_name(img);
                   if (!nm) continue;
-                  if (shown < 15) { LOGI("  image[%zu]=%s", i, nm); shown++; }
-                  if (strcmp(nm, "UnityEngine.CoreModule") == 0) {
-                      LOGI("target image found at %zu", i);
-                      Il2CppClass *tc = f_class_from_name(img, "UnityEngine", "Time");
-                      LOGI("Time class=%p", tc);
-                      if (tc) {
-                          MethodInfo *m = f_method_from_name(tc, "set_timeScale", 1);
-                          LOGI("set_timeScale MethodInfo=%p", m);
-                          if (m) {
-                              void *mp = *(void **)m;
-                              LOGI(">>> methodPointer(offset0)=%p  <-- 若这里非 0，metahook 可行", mp);
-                          }
+                  if (strncmp(nm, "UnityEngine", 11) == 0) {
+                      if (unity_hits < 6) LOGI("  U[%zu]=%s", i, nm);
+                      unity_hits++;
+                  }
+                  if (!core && strncmp(nm, "UnityEngine.CoreModule", 22) == 0) {
+                      core = (int)i;
+                      LOGI("  CoreModule at %zu (%s)", i, nm);
+                  }
+              }
+              LOGI("unity images=%d core=%d", unity_hits, core);
+
+              if (core >= 0) {
+                  Il2CppImage *img = f_asm_image(asms[core]);
+                  Il2CppClass *tc = f_class_from_name(img, "UnityEngine", "Time");
+                  LOGI("Time class=%p", tc);
+                  if (tc) {
+                      MethodInfo *m = f_method_from_name(tc, "set_timeScale", 1);
+                      LOGI("set_timeScale m=%p", m);
+                      if (m) {
+                          void *mp = *(void **)m;
+                          LOGI(">>> MethodInfo.methodPointer(offset0)=%p", mp);
+                      } else {
+                          LOGI("set_timeScale not found by (name,1)");
                       }
+                      MethodInfo *a = f_method_from_name(tc, "get_deltaTime", 0);
+                      LOGI("get_deltaTime m=%p ptr=%p", a, a ? *(void **)a : NULL);
+                      MethodInfo *b = f_method_from_name(tc, "set_fixedDeltaTime", 1);
+                      LOGI("set_fixedDeltaTime m=%p ptr=%p", b, b ? *(void **)b : NULL);
                   }
               }
               hb:
@@ -181,7 +179,7 @@ jobs:
 
           JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
               (void)vm; (void)reserved;
-              LOGI("JNI_OnLoad entered (il2 chain probe)");
+              LOGI("JNI_OnLoad entered (il2 chain probe v2)");
               pthread_t th;
               if (pthread_create(&th, NULL, worker, NULL) != 0) LOGI("pthread_create failed");
               LOGI("JNI_OnLoad returning 65542");
