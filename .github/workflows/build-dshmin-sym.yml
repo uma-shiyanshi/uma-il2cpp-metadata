@@ -1,0 +1,99 @@
+name: build-dshmin-sym
+
+# 第三颗探针：libdshmin-sym.so —— 不 dlopen libil2cpp，改从主程序 handle / RTLD_DEFAULT 查 il2cpp 符号
+# 已确立的对照（同容器、同 APK、同 v16 black）：
+#   libdshmin（dlopen libil2cpp + dlsym）  → SIGKILL / exit_self / rss 1.3GB，无 ANR
+#   libdshmin-hb（只心跳，什么都不碰）      → 活满 60 秒，14 条心跳，进程存活
+# ⇒ 杀点不是「多了一个 so」，而是「这个 so 去碰了 libil2cpp」。
+# 这颗探针要回答：换成 dlopen(NULL) / RTLD_DEFAULT 查符号，能不能绕过这个杀点。
+#   能拿到符号且活满 60 秒 → 规避成立，Hachimi 的 symbols_impl 可以照此改写
+#   拿不到符号（NULL 但活着）→ 说明 il2cpp 是 local 可见性，必须 dlopen 它 → 该路线判死
+#   仍被 SIGKILL → 说明 ACE 连 dlsym 命中 il2cpp 符号都管
+on:
+  push:
+    paths:
+      - '.github/workflows/build-dshmin-sym.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: write-src
+        run: |
+          mkdir -p src
+          cat > src/sym.c <<'CEOF'
+          #include <jni.h>
+          #include <android/log.h>
+          #include <dlfcn.h>
+          #include <pthread.h>
+          #include <unistd.h>
+
+          #define TAG "DshSym"
+          #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
+
+          static void *worker(void *arg) {
+              (void)arg;
+              sleep(10);
+
+              void *self = dlopen(NULL, RTLD_NOW);
+              LOGI("step1 main handle=%p err=%s", self, dlerror());
+
+              void *a1 = self ? dlsym(self, "il2cpp_domain_get") : NULL;
+              void *a2 = self ? dlsym(self, "il2cpp_thread_attach") : NULL;
+              void *a3 = self ? dlsym(self, "il2cpp_domain_get_assemblies") : NULL;
+              LOGI("step2 via main handle: domain_get=%p thread_attach=%p get_assemblies=%p", a1, a2, a3);
+
+              void *b1 = dlsym(RTLD_DEFAULT, "il2cpp_domain_get");
+              void *b2 = dlsym(RTLD_DEFAULT, "il2cpp_thread_attach");
+              LOGI("step3 via RTLD_DEFAULT: domain_get=%p thread_attach=%p", b1, b2);
+
+              void *c1 = dlsym(RTLD_DEFAULT, "UnityEngine_Application_set_targetFrameRate");
+              LOGI("step4 via RTLD_DEFAULT unruly sym=%p", c1);
+
+              for (int t = 0; t < 60; t++) {
+                  sleep(5);
+                  LOGI("heartbeat %ds", (t + 1) * 5);
+              }
+              return NULL;
+          }
+
+          JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
+              (void)vm; (void)reserved;
+              LOGI("JNI_OnLoad entered (sym-probe build)");
+              pthread_t th;
+              if (pthread_create(&th, NULL, worker, NULL) != 0) {
+                  LOGI("pthread_create failed");
+              }
+              LOGI("JNI_OnLoad returning 65542");
+              return 65542;
+          }
+          CEOF
+          wc -l src/sym.c
+
+      - name: build
+        run: |
+          set -x
+          NDK=$(ls -d "$ANDROID_HOME"/ndk/* | tail -1)
+          CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          "$CC" -shared -fPIC -O2 -o libdshmin-sym.so src/sym.c -llog -ldl
+          ls -l libdshmin-sym.so
+
+      - name: publish
+        if: always()
+        run: |
+          set -x
+          cd "$GITHUB_WORKSPACE"
+          if [ -f libdshmin-sym.so ]; then
+            NAME="libdshmin-sym-$(date -u +%m%d-%H%M).so"
+            cp libdshmin-sym.so "$NAME"
+            gh release view builds -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create builds -R "$GITHUB_REPOSITORY" --title builds --notes builds
+            gh release upload builds "$NAME" -R "$GITHUB_REPOSITORY" --clobber
+          fi
