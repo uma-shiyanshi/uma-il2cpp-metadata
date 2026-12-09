@@ -1,10 +1,9 @@
 name: build-dshmin-il2
 
-# 第五颗探针 v2：libdshmin-il2.so —— 修 .dll 后缀匹配，走通到 Time.set_timeScale
-# v1 结果（已验证）：domain=0x7020e12fc0 assemblies=73，image[7]=UnityEngine.CoreModule.dll
-#   —— 但代码里比较的是 "UnityEngine.CoreModule"（无 .dll），所以没进 Time 分支。
-#   domain 地址与 Hachimi 日志里的 symbols: attached dom=0x7020e12fc0 完全一致 → 手工解析结果可信。
-# v2 改动：strncmp 前缀匹配；先扫全表定位 CoreModule 下标，再单独取 image 找 Time 类。
+# 第五颗探针 v3：修 `if (!core && ...)` 的逻辑错误（core 初值 -1，!(-1) 为 false，CoreModule 永远记不下来）
+# v1 已验证：domain=0x7020e12fc0 assemblies=73 image[7]=UnityEngine.CoreModule.dll
+#   domain 与 Hachimi 日志 symbols: attached dom=0x7020e12fc0 完全一致 → 手工 ELF 解析可信
+# v3 改动：`if (core < 0 && strncmp(...))`；CoreModule 定位后单独取 image 找 Time 类三个方法
 on:
   push:
     paths:
@@ -122,8 +121,6 @@ jobs:
                   elf_find_sym(g_base, "il2cpp_class_from_name");
               MethodInfo *(*f_method_from_name)(Il2CppClass *, const char *, int) =
                   elf_find_sym(g_base, "il2cpp_class_get_method_from_name");
-              MethodInfo *(*f_method_from_name2)(Il2CppClass *, const char *, int) =
-                  elf_find_sym(g_base, "il2cpp_class_get_methods_from_name");
 
               LOGI("fn dom=%p asms=%p img=%p nm=%p cfn=%p mfn=%p", f_domain_get, f_get_asms, f_asm_image,
                    f_image_get_name, f_class_from_name, f_method_from_name);
@@ -136,22 +133,18 @@ jobs:
               LOGI("domain=%p assemblies=%zu", dom, n);
               if (!asms || n == 0) goto hb;
 
-              int core = -1, unity_hits = 0;
+              int core = -1;
               for (size_t i = 0; i < n; i++) {
                   Il2CppImage *img = f_asm_image(asms[i]);
                   if (!img) continue;
                   const char *nm = f_image_get_name(img);
                   if (!nm) continue;
-                  if (strncmp(nm, "UnityEngine", 11) == 0) {
-                      if (unity_hits < 6) LOGI("  U[%zu]=%s", i, nm);
-                      unity_hits++;
-                  }
-                  if (!core && strncmp(nm, "UnityEngine.CoreModule", 22) == 0) {
+                  if (core < 0 && strncmp(nm, "UnityEngine.CoreModule", 22) == 0) {
                       core = (int)i;
-                      LOGI("  CoreModule at %zu (%s)", i, nm);
+                      LOGI("CoreModule at %zu (%s)", i, nm);
                   }
               }
-              LOGI("unity images=%d core=%d", unity_hits, core);
+              LOGI("core index=%d", core);
 
               if (core >= 0) {
                   Il2CppImage *img = f_asm_image(asms[core]);
@@ -159,17 +152,13 @@ jobs:
                   LOGI("Time class=%p", tc);
                   if (tc) {
                       MethodInfo *m = f_method_from_name(tc, "set_timeScale", 1);
-                      LOGI("set_timeScale m=%p", m);
-                      if (m) {
-                          void *mp = *(void **)m;
-                          LOGI(">>> MethodInfo.methodPointer(offset0)=%p", mp);
-                      } else {
-                          LOGI("set_timeScale not found by (name,1)");
-                      }
+                      LOGI("set_timeScale m=%p ptr=%p", m, m ? *(void **)m : NULL);
                       MethodInfo *a = f_method_from_name(tc, "get_deltaTime", 0);
                       LOGI("get_deltaTime m=%p ptr=%p", a, a ? *(void **)a : NULL);
                       MethodInfo *b = f_method_from_name(tc, "set_fixedDeltaTime", 1);
                       LOGI("set_fixedDeltaTime m=%p ptr=%p", b, b ? *(void **)b : NULL);
+                      MethodInfo *c = f_method_from_name(tc, "get_timeScale", 0);
+                      LOGI("get_timeScale m=%p ptr=%p", c, c ? *(void **)c : NULL);
                   }
               }
               hb:
@@ -179,7 +168,7 @@ jobs:
 
           JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
               (void)vm; (void)reserved;
-              LOGI("JNI_OnLoad entered (il2 chain probe v2)");
+              LOGI("JNI_OnLoad entered (il2 chain probe v3)");
               pthread_t th;
               if (pthread_create(&th, NULL, worker, NULL) != 0) LOGI("pthread_create failed");
               LOGI("JNI_OnLoad returning 65542");
