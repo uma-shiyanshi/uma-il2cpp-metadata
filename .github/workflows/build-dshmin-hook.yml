@@ -1,0 +1,225 @@
+name: build-dshmin-hook
+
+# 第六颗探针：libdshmin-hook.so —— 第一次真正的 metahook（透传版）
+# 前序已全部验证（同容器 v16 / 官方 APK / nativelib）：
+#   探针4  dl_iterate_phdr + 手工 ELF 解析 → 符号全拿到，活满 60s
+#   探针5  domain=0x7020e12fc0 / assemblies=73 / CoreModule@7 / Time class=0x6edfedeb00
+#          set_timeScale  MethodInfo=0x6edff10a00  methodPointer(offset0)=0x6e2817d340
+#          get_timeScale  methodPointer=0x6e2817d30c
+#          get_deltaTime  methodPointer=0x6e2817d1d4
+# 这颗探针做什么：把上述 methodPointer 换成自己的函数，**原样透传**，只统计调用次数和参数。
+#   成功判据：日志里出现 set_timeScale(v) / get_timeScale() / get_deltaTime() 的真实调用，且游戏不崩
+#   只有这一步过了，下一次才敢改成 v*3.0f 这类真正生效的改写
+on:
+  push:
+    paths:
+      - '.github/workflows/build-dshmin-hook.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: write-src
+        run: |
+          mkdir -p src
+          cat > src/hook.c <<'CEOF'
+          #include <jni.h>
+          #include <android/log.h>
+          #include <link.h>
+          #include <elf.h>
+          #include <string.h>
+          #include <pthread.h>
+          #include <unistd.h>
+          #include <stdint.h>
+
+          #define TAG "DshHook"
+          #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
+
+          typedef struct Il2CppDomain Il2CppDomain;
+          typedef struct Il2CppAssembly Il2CppAssembly;
+          typedef struct Il2CppImage Il2CppImage;
+          typedef struct Il2CppClass Il2CppClass;
+          typedef struct MethodInfo { void *methodPointer; } MethodInfo;
+
+          static void *g_base;
+          static int phdr_cb(struct dl_phdr_info *info, size_t sz, void *d) {
+              (void)sz; (void)d;
+              if (info->dlpi_name && strstr(info->dlpi_name, "libil2cpp.so")) {
+                  g_base = (void *)(uintptr_t)info->dlpi_addr;
+                  return 1;
+              }
+              return 0;
+          }
+
+          static uint32_t gnu_hash_of(const char *s) {
+              uint32_t h = 5381;
+              while (*s) { h = (h << 5) + h + (unsigned char)*s++; }
+              return h;
+          }
+
+          static void *elf_find_sym(void *base, const char *want) {
+              ElfW(Ehdr) *eh = (ElfW(Ehdr) *)base;
+              if (memcmp(eh->e_ident, ELFMAG, SELFMAG) != 0) return NULL;
+              ElfW(Phdr) *ph = (ElfW(Phdr) *)((char *)base + eh->e_phoff);
+              ElfW(Dyn) *dyn = NULL;
+              for (int i = 0; i < eh->e_phnum; i++)
+                  if (ph[i].p_type == PT_DYNAMIC) { dyn = (ElfW(Dyn) *)((char *)base + ph[i].p_vaddr); break; }
+              if (!dyn) return NULL;
+              const char *strtab = NULL; ElfW(Sym) *symtab = NULL;
+              uint32_t *hash = NULL, *gnu = NULL;
+              for (ElfW(Dyn) *d = dyn; d->d_tag != DT_NULL; ++d) {
+                  switch (d->d_tag) {
+                  case DT_STRTAB: strtab = (const char *)((char *)base + d->d_un.d_ptr); break;
+                  case DT_SYMTAB: symtab = (ElfW(Sym) *)((char *)base + d->d_un.d_ptr); break;
+                  case DT_HASH:   hash   = (uint32_t *)((char *)base + d->d_un.d_ptr); break;
+                  case DT_GNU_HASH: gnu  = (uint32_t *)((char *)base + d->d_un.d_ptr); break;
+                  }
+              }
+              if (!strtab || !symtab) return NULL;
+              if (hash) {
+                  uint32_t nchain = hash[1];
+                  for (uint32_t i = 1; i < nchain; i++)
+                      if (symtab[i].st_name && strcmp(strtab + symtab[i].st_name, want) == 0)
+                          return (void *)((char *)base + symtab[i].st_value);
+              }
+              if (gnu) {
+                  uint32_t nbuckets = gnu[0], symoffset = gnu[1], bloom_sz = gnu[2];
+                  uint32_t *buckets = &gnu[4 + bloom_sz * (sizeof(ElfW(Addr)) / 4)];
+                  uint32_t *chain = &buckets[nbuckets];
+                  uint32_t h = gnu_hash_of(want);
+                  uint32_t idx = buckets[h % nbuckets];
+                  if (idx >= symoffset) {
+                      for (;;) {
+                          uint32_t ch = chain[idx - symoffset];
+                          if ((ch | 1) == (h | 1) && symtab[idx].st_name &&
+                              strcmp(strtab + symtab[idx].st_name, want) == 0)
+                              return (void *)((char *)base + symtab[idx].st_value);
+                          if (ch & 1) break;
+                          idx++;
+                      }
+                  }
+              }
+              return NULL;
+          }
+
+          static void (*o_setTimeScale)(float);
+          static float (*o_getTimeScale)(void);
+          static float (*o_getDeltaTime)(void);
+          static volatile int c_sts = 0, c_gts = 0, c_gdt = 0;
+
+          static void h_setTimeScale(float v) {
+              if (c_sts < 12) LOGI("set_timeScale(%.3f)  #%d", v, ++c_sts);
+              else c_sts++;
+              if (o_setTimeScale) o_setTimeScale(v);
+          }
+          static float h_getTimeScale(void) {
+              if (c_gts < 6) LOGI("get_timeScale() called #%d", ++c_gts);
+              else c_gts++;
+              return o_getTimeScale ? o_getTimeScale() : 1.0f;
+          }
+          static float h_getDeltaTime(void) {
+              if (c_gdt < 6) LOGI("get_deltaTime() called #%d", ++c_gdt);
+              else c_gdt++;
+              return o_getDeltaTime ? o_getDeltaTime() : 0.016f;
+          }
+
+          static void *worker(void *arg) {
+              (void)arg;
+              sleep(12);
+              dl_iterate_phdr(phdr_cb, NULL);
+              LOGI("base=%p", g_base);
+              if (!g_base) goto hb;
+              {
+                  Il2CppDomain *(*f_domain_get)(void) = elf_find_sym(g_base, "il2cpp_domain_get");
+                  const Il2CppAssembly **(*f_asms)(const Il2CppDomain *, size_t *) =
+                      elf_find_sym(g_base, "il2cpp_domain_get_assemblies");
+                  Il2CppImage *(*f_img)(const Il2CppAssembly *) = elf_find_sym(g_base, "il2cpp_assembly_get_image");
+                  const char *(*f_nm)(const Il2CppImage *) = elf_find_sym(g_base, "il2cpp_image_get_name");
+                  Il2CppClass *(*f_cfn)(const Il2CppImage *, const char *, const char *) =
+                      elf_find_sym(g_base, "il2cpp_class_from_name");
+                  MethodInfo *(*f_mfn)(Il2CppClass *, const char *, int) =
+                      elf_find_sym(g_base, "il2cpp_class_get_method_from_name");
+                  if (!f_domain_get || !f_asms || !f_img || !f_nm || !f_cfn || !f_mfn) { LOGI("missing syms"); goto hb; }
+
+                  size_t n = 0;
+                  const Il2CppAssembly **as = f_asms(f_domain_get(), &n);
+                  int core = -1;
+                  for (size_t i = 0; i < n; i++) {
+                      const char *nm = f_nm(f_img(as[i]));
+                      if (nm && strncmp(nm, "UnityEngine.CoreModule", 22) == 0) { core = (int)i; break; }
+                  }
+                  LOGI("assemblies=%zu core=%d", n, core);
+                  if (core < 0) goto hb;
+
+                  Il2CppClass *tc = f_cfn(f_img(as[core]), "UnityEngine", "Time");
+                  LOGI("Time=%p", tc);
+                  if (!tc) goto hb;
+
+                  MethodInfo *ms = f_mfn(tc, "set_timeScale", 1);
+                  MethodInfo *mg = f_mfn(tc, "get_timeScale", 0);
+                  MethodInfo *md = f_mfn(tc, "get_deltaTime", 0);
+                  LOGI("mi set=%p get=%p delta=%p", ms, mg, md);
+
+                  if (ms && ms->methodPointer) {
+                      o_setTimeScale = ms->methodPointer;
+                      ms->methodPointer = h_setTimeScale;
+                      LOGI("HOOK set_timeScale %p -> %p", o_setTimeScale, h_setTimeScale);
+                  }
+                  if (mg && mg->methodPointer) {
+                      o_getTimeScale = mg->methodPointer;
+                      mg->methodPointer = h_getTimeScale;
+                      LOGI("HOOK get_timeScale %p -> %p", o_getTimeScale, h_getTimeScale);
+                  }
+                  if (md && md->methodPointer) {
+                      o_getDeltaTime = md->methodPointer;
+                      md->methodPointer = h_getDeltaTime;
+                      LOGI("HOOK get_deltaTime %p -> %p", o_getDeltaTime, h_getDeltaTime);
+                  }
+                  LOGI("hooks installed, waiting for calls");
+              }
+              hb:
+              for (int t = 0; t < 60; t++) {
+                  sleep(5);
+                  LOGI("heartbeat %ds  sts=%d gts=%d gdt=%d", (t + 1) * 5, c_sts, c_gts, c_gdt);
+              }
+              return NULL;
+          }
+
+          JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
+              (void)vm; (void)reserved;
+              LOGI("JNI_OnLoad entered (metahook probe)");
+              pthread_t th;
+              if (pthread_create(&th, NULL, worker, NULL) != 0) LOGI("pthread_create failed");
+              LOGI("JNI_OnLoad returning 65542");
+              return 65542;
+          }
+          CEOF
+          wc -l src/hook.c
+
+      - name: build
+        run: |
+          set -x
+          NDK=$(ls -d "$ANDROID_HOME"/ndk/* | tail -1)
+          CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          "$CC" -shared -fPIC -O2 -o libdshmin-hook.so src/hook.c -llog -ldl
+          ls -l libdshmin-hook.so
+
+      - name: publish
+        if: always()
+        run: |
+          set -x
+          cd "$GITHUB_WORKSPACE"
+          if [ -f libdshmin-hook.so ]; then
+            NAME="libdshmin-hook-$(date -u +%m%d-%H%M).so"
+            cp libdshmin-hook.so "$NAME"
+            gh release view builds -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create builds -R "$GITHUB_REPOSITORY" --title builds --notes builds
+            gh release upload builds "$NAME" -R "$GITHUB_REPOSITORY" --clobber
+          fi
