@@ -1,0 +1,82 @@
+name: hachimi-build-guard
+
+# 修 JNI_OnLoad 无限递归：重入时直接返回 JNI_VERSION_1_6(65542)，不再调原版入口。
+# 原代码 `if !Hachimi::init() { return orig_fn(vm, reserved); }` 在重入时又进原版入口，
+# 原版入口再触发 JNI_OnLoad → 无限递归（实测 1014~1159 次/分钟），
+# 每次 dlopen 抢 linker 全局锁 → guest 主线程 5s 拿不到锁 → am_anr Input dispatching timed out。
+on:
+  push:
+    paths:
+      - '.github/workflows/hachimi-build-guard.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: clone
+        run: git clone --depth 1 -b 2020 https://github.com/Hachimi-Hachimi/Hachimi-Unity2020.git hz
+
+      - name: patch-main-rs
+        run: |
+          python3 - <<'PY'
+          import pathlib, sys
+          p = pathlib.Path('hz/src/android/main.rs')
+          s = p.read_text(encoding='utf-8')
+          old = """    if !Hachimi::init() {
+        return orig_fn(vm, reserved);
+    }"""
+          new = """    if !Hachimi::init() {
+        // reentry guard: no orig_fn here, avoids JNI_OnLoad recursion holding the linker lock (ANR)
+        return 65542;
+    }"""
+          if old not in s:
+              print("PATTERN NOT FOUND"); sys.exit(1)
+          s = s.replace(old, new, 1)
+          p.write_text(s, encoding='utf-8')
+          print("OK guard patched")
+          PY
+          grep -n -A3 "reentry guard" hz/src/android/main.rs
+
+      - name: patch-meta
+        run: bash tools/meta_patch.sh hz || echo "meta_patch skipped"
+
+      - name: build
+        run: |
+          set -x
+          NDK=$(ls -d "$ANDROID_HOME"/ndk/* | tail -1)
+          TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC_aarch64_linux_android="$TC/aarch64-linux-android26-clang"
+          export CXX_aarch64_linux_android="$TC/aarch64-linux-android26-clang++"
+          export AR_aarch64_linux_android="$TC/llvm-ar"
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TC/aarch64-linux-android26-clang++"
+          export CXXSTDLIB="c++_static"
+          export RUSTFLAGS="-C link-arg=-lc++_static -C link-arg=-lc++abi"
+          cd hz
+          cargo build --release --target aarch64-linux-android 2>&1 | tail -30
+          cp target/aarch64-linux-android/release/libhachimi.so "$GITHUB_WORKSPACE/libhachimi-guard.so"
+
+      - name: publish
+        if: always()
+        run: |
+          set -x
+          cd "$GITHUB_WORKSPACE"
+          if [ -f libhachimi-guard.so ]; then
+            NAME="libhachimi-guard-$(date -u +%m%d-%H%M).so"
+            cp libhachimi-guard.so "$NAME"
+            ls -l "$NAME"
+            gh release view builds -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create builds -R "$GITHUB_REPOSITORY" --title builds --notes builds
+            gh release upload builds "$NAME" -R "$GITHUB_REPOSITORY" --clobber
+          fi
