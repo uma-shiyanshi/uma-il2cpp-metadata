@@ -1,0 +1,80 @@
+name: build-dshmin-hb
+
+# 第二颗探针：libdshmin-hb.so —— 只心跳，什么都不碰
+# 目的：把「ACE 杀的是进程里多了一个 so」和「杀的是这个 so 去 dlopen libil2cpp」这两件事分开。
+#   第一颗探针（libdshmin-1209-1551.so）JNI_OnLoad 正常执行，但进程 exit_self/SIGKILL(rss 1.3GB)，
+#   且当次没有 ANR → 不是 ANR，是主动退出。
+#   这颗 so：JNI_OnLoad 只打日志 return 65542，后台线程**只 sleep + 打心跳**，不 dlopen、不 dlsym、不 hook。
+#   存活判据：心跳条数（每 5 秒一条），能到 60 秒 = 容器容忍注入型 so 存在；
+#   仍被 exit_self = 单纯“多一个 so”就会被清，注入路线在该环境判死。
+on:
+  push:
+    paths:
+      - '.github/workflows/build-dshmin-hb.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: write-src
+        run: |
+          mkdir -p src
+          cat > src/hb.c <<'CEOF'
+          #include <jni.h>
+          #include <android/log.h>
+          #include <pthread.h>
+          #include <unistd.h>
+
+          #define TAG "DshHB"
+          #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
+
+          static void *worker(void *arg) {
+              (void)arg;
+              for (int t = 0; t < 60; t++) {
+                  sleep(5);
+                  LOGI("heartbeat %ds", (t + 1) * 5);
+              }
+              LOGI("survived 300s without any dlopen");
+              return NULL;
+          }
+
+          JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
+              (void)vm; (void)reserved;
+              LOGI("JNI_OnLoad entered (heartbeat-only build)");
+              pthread_t th;
+              if (pthread_create(&th, NULL, worker, NULL) != 0) {
+                  LOGI("pthread_create failed");
+              }
+              LOGI("JNI_OnLoad returning 65542");
+              return 65542;
+          }
+          CEOF
+          wc -l src/hb.c
+
+      - name: build
+        run: |
+          set -x
+          NDK=$(ls -d "$ANDROID_HOME"/ndk/* | tail -1)
+          CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          "$CC" -shared -fPIC -O2 -o libdshmin-hb.so src/hb.c -llog
+          ls -l libdshmin-hb.so
+
+      - name: publish
+        if: always()
+        run: |
+          set -x
+          cd "$GITHUB_WORKSPACE"
+          if [ -f libdshmin-hb.so ]; then
+            NAME="libdshmin-hb-$(date -u +%m%d-%H%M).so"
+            cp libdshmin-hb.so "$NAME"
+            gh release view builds -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create builds -R "$GITHUB_REPOSITORY" --title builds --notes builds
+            gh release upload builds "$NAME" -R "$GITHUB_REPOSITORY" --clobber
+          fi
