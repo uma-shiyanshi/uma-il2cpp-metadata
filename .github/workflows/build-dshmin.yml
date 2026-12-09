@@ -1,0 +1,99 @@
+name: build-dshmin
+
+# C 路线的第一颗探针：libdshmin.so
+# 目标只有一个 —— 验证「在 BlackBox 容器里注入一个不碰 linker、不 hook、不递归的 so，游戏能不能活过 60 秒」。
+#   JNI_OnLoad 只打一行日志就 return 65542（JNI_VERSION_1_6），绝不在主线程做任何重活
+#   真正的探测放在后台线程：延迟 8s 后 dlopen("libil2cpp.so") + dlsym il2cpp_domain_get / il2cpp_thread_attach
+#   之后每 5 秒打一次心跳，用日志长度就能算出进程活了多久
+# 如果这颗 so 能让游戏正常进标题页并持续心跳 → 容器可用，再往上加 hook
+# 如果它也让主线程 5 秒不响应 → 说明黑盒里任何注入都活不了，那时候才考虑换容器
+on:
+  push:
+    paths:
+      - '.github/workflows/build-dshmin.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: write-src
+        run: |
+          mkdir -p src
+          cat > src/min.c <<'CEOF'
+          #include <jni.h>
+          #include <android/log.h>
+          #include <dlfcn.h>
+          #include <pthread.h>
+          #include <unistd.h>
+          #include <stdio.h>
+
+          #define TAG "DshMin"
+          #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
+
+          static void *worker(void *arg) {
+              (void)arg;
+              void *h = NULL;
+              for (int i = 0; i < 120; i++) {
+                  h = dlopen("libil2cpp.so", RTLD_NOW);
+                  if (h) {
+                      LOGI("il2cpp loaded h=%p after %d tries", h, i);
+                      break;
+                  }
+                  usleep(500000);
+              }
+              if (!h) {
+                  LOGI("il2cpp NEVER loaded (60s)");
+              } else {
+                  void *f1 = dlsym(h, "il2cpp_domain_get");
+                  void *f2 = dlsym(h, "il2cpp_thread_attach");
+                  void *f3 = dlsym(h, "il2cpp_domain_get_assemblies");
+                  void *f4 = dlsym(h, "il2cpp_class_from_name");
+                  LOGI("sym domain_get=%p thread_attach=%p get_asm=%p class_from_name=%p", f1, f2, f3, f4);
+              }
+              for (int t = 0; t < 60; t++) {
+                  sleep(5);
+                  LOGI("heartbeat %ds", (t + 1) * 5);
+              }
+              return NULL;
+          }
+
+          JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
+              (void)vm; (void)reserved;
+              LOGI("JNI_OnLoad entered");
+              pthread_t th;
+              if (pthread_create(&th, NULL, worker, NULL) != 0) {
+                  LOGI("pthread_create failed");
+              }
+              LOGI("JNI_OnLoad returning 65542");
+              return 65542;
+          }
+          CEOF
+          wc -l src/min.c
+
+      - name: build
+        run: |
+          set -x
+          NDK=$(ls -d "$ANDROID_HOME"/ndk/* | tail -1)
+          CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          "$CC" -shared -fPIC -O2 -o libdshmin.so src/min.c -llog
+          ls -l libdshmin.so
+
+      - name: publish
+        if: always()
+        run: |
+          set -x
+          cd "$GITHUB_WORKSPACE"
+          if [ -f libdshmin.so ]; then
+            NAME="libdshmin-$(date -u +%m%d-%H%M).so"
+            cp libdshmin.so "$NAME"
+            gh release view builds -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create builds -R "$GITHUB_REPOSITORY" --title builds --notes builds
+            gh release upload builds "$NAME" -R "$GITHUB_REPOSITORY" --clobber
+          fi
