@@ -1,9 +1,10 @@
 name: blackbox-build
 
-# 晚加载 v15：在 v14 基础上，再于 createPackageContext 之前**强制**写一次 applicationInfo.nativeLibraryDir
-#            （怀疑 getBPackageManager().getPackageInfo() 返回的 ApplicationInfo 与后面用的不是同一对象，
-#              导致 v14 的重定向实际没生效 → Hachimi dlopen("libmain_orig.so") 走宿主路径 → 自循环 1159 次）
-#            容器自己从 base.apk 解 arm64 so；准备块只在首次 IO；判据 dsh-v15
+# 晚加载 v16：加载 Hachimi 前先轮询 /proc/self/maps 等 libil2cpp.so 真正加载完，再 System.load
+#            （v15 及以前是 sleep 6s 无条件 load，正好撞上 Unity 主线程 dlopen libunity/libil2cpp，
+#              Hachimi 自循环抢 linker 全局锁 → 主线程饿死 5s → am_anr: Input dispatching timed out）
+#            同时去掉 tprt/tersafe2 的显式 preload（游戏自己会加载，重复 load 只会抛 JNI_ERR）
+#            容器自己从 base.apk 解 arm64 so；准备块只在首次 IO；判据 dsh-v16
 on:
   push:
     paths:
@@ -80,7 +81,7 @@ jobs:
           anchor3 = "        Context packageContext = createPackageContext(applicationInfo);"
 
           block = (
-            "        String __dshMark = \"dsh-v15\";\n"
+            "        String __dshMark = \"dsh-v16\";\n"
             "        android.util.Log.i(\"BB_INJECT\", \"bind pkg=\" + packageName + \" proc=\" + processName);\n"
             "        if (\"com.bilibili.umamusu\".equals(processName)) {\n"
             "            final java.io.File __nl = new java.io.File(top.niunaijun.blackbox.BlackBoxCore.getContext().getFilesDir(), \"nativelib\");\n"
@@ -145,16 +146,21 @@ jobs:
             "            } catch (Throwable __ce) { android.util.Log.e(\"BB_INJECT\", \"cfg failed\", __ce); }\n"
             "            new Thread(new Runnable() { public void run() {\n"
             "                try {\n"
-            "                    Thread.sleep(6000);\n"
-            "                    String __tprt = new java.io.File(__nl, \"libtprt.so\").getAbsolutePath();\n"
-            "                    String __tsf = new java.io.File(__nl, \"libtersafe2.so\").getAbsolutePath();\n"
-            "                    String __hPath = new java.io.File(__nl, \"libhachimi.so\").getAbsolutePath();\n"
-            "                    try { System.load(__tprt); android.util.Log.i(\"BB_INJECT\", \"tprt preloaded(abs)\"); }\n"
-            "                    catch (Throwable __e) { android.util.Log.e(\"BB_INJECT\", \"tprt skip\", __e); }\n"
-            "                    try { System.load(__tsf); android.util.Log.i(\"BB_INJECT\", \"tersafe2 preloaded(abs)\"); }\n"
-            "                    catch (Throwable __e) { android.util.Log.e(\"BB_INJECT\", \"tersafe2 skip\", __e); }\n"
-            "                    Thread.sleep(2000);\n"
-            "                    System.load(__hPath);\n"
+            "                    boolean __ready = false;\n"
+            "                    for (int __i = 0; __i < 240; __i++) {\n"
+            "                        boolean __hit = false;\n"
+            "                        try {\n"
+            "                            java.io.BufferedReader __br = new java.io.BufferedReader(new java.io.FileReader(\"/proc/self/maps\"));\n"
+            "                            String __ln;\n"
+            "                            while ((__ln = __br.readLine()) != null) { if (__ln.indexOf(\"libil2cpp.so\") >= 0) { __hit = true; break; } }\n"
+            "                            __br.close();\n"
+            "                        } catch (Throwable __ig) { }\n"
+            "                        if (__hit) { __ready = true; break; }\n"
+            "                        Thread.sleep(500);\n"
+            "                    }\n"
+            "                    android.util.Log.i(\"BB_INJECT\", \"il2cpp ready=\" + __ready + \" after wait\");\n"
+            "                    Thread.sleep(3000);\n"
+            "                    System.load(new java.io.File(__nl, \"libhachimi.so\").getAbsolutePath());\n"
             "                    android.util.Log.i(\"BB_INJECT\", \"hachimi loaded (late, abs)\");\n"
             "                } catch (Throwable __t) { android.util.Log.e(\"BB_INJECT\", \"late load failed\", __t); }\n"
             "            } }).start();\n"
@@ -167,10 +173,10 @@ jobs:
             "        }\n")
 
           anchorM = "    public synchronized void handleBindApplication(String packageName, String processName) {"
-          if anchorM in b and "dsh-v15" not in b:
+          if anchorM in b and "dsh-v16" not in b:
               b = b.replace(anchorM, anchorM + "\n" + block, 1)
               b = b.replace(anchor3, force + anchor3, 1)
-              bt.write_text(b, encoding="utf-8"); print("OK v15 inject: method head + anchor3 force dir")
+              bt.write_text(b, encoding="utf-8"); print("OK v16 inject: method head + anchor3 force dir + il2cpp-gated load")
           PY
       - name: 编译
         run: |
