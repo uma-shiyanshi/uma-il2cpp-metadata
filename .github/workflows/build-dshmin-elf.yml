@@ -1,0 +1,172 @@
+name: build-dshmin-elf
+
+# 第四颗探针：libdshmin-elf.so —— 用 dl_iterate_phdr 找 libil2cpp 基址，手工解析 ELF dynsym 取符号
+# 已确立的三组对照（同容器/同 APK/同 v16 black）：
+#   libdshmin      dlopen("libil2cpp.so") + dlsym      → SIGKILL / exit_self / rss 1.3GB
+#   libdshmin-hb   只心跳，什么都不碰                    → 活满 60 秒（14 条心跳）
+#   libdshmin-sym  dlopen(NULL)+RTLD_DEFAULT 查符号      → 符号全 0x0，活满 60 秒
+# ⇒ 杀点 = 有 so 去 dlopen libil2cpp；而 local 可见性导致全局表查不到符号。
+# 这颗探针走第三条路：完全不用 dlopen/dlsym，自己读 ELF。
+#   成功判据：root_get / domain_get / class_from_name 至少两个非 0，且心跳到 60 秒
+on:
+  push:
+    paths:
+      - '.github/workflows/build-dshmin-elf.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: write-src
+        run: |
+          mkdir -p src
+          cat > src/elf.c <<'CEOF'
+          #include <jni.h>
+          #include <android/log.h>
+          #include <link.h>
+          #include <elf.h>
+          #include <string.h>
+          #include <pthread.h>
+          #include <unistd.h>
+          #include <stdint.h>
+
+          #define TAG "DshElf"
+          #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
+
+          static void *g_base = NULL;
+          static const char *g_name = NULL;
+
+          static int phdr_cb(struct dl_phdr_info *info, size_t sz, void *data) {
+              (void)sz; (void)data;
+              if (info->dlpi_name && strstr(info->dlpi_name, "libil2cpp.so")) {
+                  g_base = (void *)(uintptr_t)info->dlpi_addr;
+                  g_name = info->dlpi_name;
+                  return 1;
+              }
+              return 0;
+          }
+
+          static uint32_t gnu_hash_of(const char *s) {
+              uint32_t h = 5381;
+              while (*s) { h = (h << 5) + h + (unsigned char)*s++; }
+              return h;
+          }
+
+          static void *elf_find_sym(void *base, const char *want) {
+              ElfW(Ehdr) *eh = (ElfW(Ehdr) *)base;
+              if (memcmp(eh->e_ident, ELFMAG, SELFMAG) != 0) return NULL;
+              ElfW(Phdr) *ph = (ElfW(Phdr) *)((char *)base + eh->e_phoff);
+              ElfW(Dyn) *dyn = NULL;
+              for (int i = 0; i < eh->e_phnum; i++) {
+                  if (ph[i].p_type == PT_DYNAMIC) {
+                      dyn = (ElfW(Dyn) *)((char *)base + ph[i].p_vaddr);
+                      break;
+                  }
+              }
+              if (!dyn) return NULL;
+
+              const char *strtab = NULL;
+              ElfW(Sym) *symtab = NULL;
+              uint32_t *hash = NULL, *gnu = NULL;
+
+              for (ElfW(Dyn) *d = dyn; d->d_tag != DT_NULL; ++d) {
+                  switch (d->d_tag) {
+                  case DT_STRTAB: strtab = (const char *)((char *)base + d->d_un.d_ptr); break;
+                  case DT_SYMTAB: symtab = (ElfW(Sym) *)((char *)base + d->d_un.d_ptr); break;
+                  case DT_HASH:   hash   = (uint32_t *)((char *)base + d->d_un.d_ptr); break;
+                  case DT_GNU_HASH: gnu  = (uint32_t *)((char *)base + d->d_un.d_ptr); break;
+                  }
+              }
+              if (!strtab || !symtab) return NULL;
+
+              if (hash) {
+                  uint32_t nchain = hash[1];
+                  for (uint32_t i = 1; i < nchain; i++) {
+                      if (symtab[i].st_name && strcmp(strtab + symtab[i].st_name, want) == 0) {
+                          return (void *)((char *)base + symtab[i].st_value);
+                      }
+                  }
+              }
+              if (gnu) {
+                  uint32_t nbuckets  = gnu[0];
+                  uint32_t symoffset = gnu[1];
+                  uint32_t bloom_sz  = gnu[2];
+                  uint32_t *buckets  = &gnu[4 + bloom_sz * (sizeof(ElfW(Addr)) / 4)];
+                  uint32_t *chain    = &buckets[nbuckets];
+                  uint32_t h = gnu_hash_of(want);
+                  uint32_t idx = buckets[h % nbuckets];
+                  if (idx >= symoffset) {
+                      for (;;) {
+                          uint32_t ch = chain[idx - symoffset];
+                          if ((ch | 1) == (h | 1)) {
+                              if (symtab[idx].st_name && strcmp(strtab + symtab[idx].st_name, want) == 0) {
+                                  return (void *)((char *)base + symtab[idx].st_value);
+                              }
+                          }
+                          if (ch & 1) break;
+                          idx++;
+                      }
+                  }
+              }
+              return NULL;
+          }
+
+          static void *worker(void *arg) {
+              (void)arg;
+              sleep(10);
+              dl_iterate_phdr(phdr_cb, NULL);
+              LOGI("step1 base=%p name=%s", g_base, g_name ? g_name : "(none)");
+              if (!g_base) {
+                  LOGI("libil2cpp not found in loaded ELFs");
+              } else {
+                  void *a = elf_find_sym(g_base, "il2cpp_domain_get");
+                  void *b = elf_find_sym(g_base, "il2cpp_thread_attach");
+                  void *c = elf_find_sym(g_base, "il2cpp_class_from_name");
+                  void *d = elf_find_sym(g_base, "il2cpp_domain_get_assemblies");
+                  LOGI("step2 domain_get=%p thread_attach=%p class_from_name=%p get_asm=%p", a, b, c, d);
+              }
+              for (int t = 0; t < 60; t++) {
+                  sleep(5);
+                  LOGI("heartbeat %ds", (t + 1) * 5);
+              }
+              return NULL;
+          }
+
+          JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
+              (void)vm; (void)reserved;
+              LOGI("JNI_OnLoad entered (elf-probe build)");
+              pthread_t th;
+              if (pthread_create(&th, NULL, worker, NULL) != 0) LOGI("pthread_create failed");
+              LOGI("JNI_OnLoad returning 65542");
+              return 65542;
+          }
+          CEOF
+          wc -l src/elf.c
+
+      - name: build
+        run: |
+          set -x
+          NDK=$(ls -d "$ANDROID_HOME"/ndk/* | tail -1)
+          CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          "$CC" -shared -fPIC -O2 -o libdshmin-elf.so src/elf.c -llog -ldl
+          ls -l libdshmin-elf.so
+
+      - name: publish
+        if: always()
+        run: |
+          set -x
+          cd "$GITHUB_WORKSPACE"
+          if [ -f libdshmin-elf.so ]; then
+            NAME="libdshmin-elf-$(date -u +%m%d-%H%M).so"
+            cp libdshmin-elf.so "$NAME"
+            gh release view builds -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create builds -R "$GITHUB_REPOSITORY" --title builds --notes builds
+            gh release upload builds "$NAME" -R "$GITHUB_REPOSITORY" --clobber
+          fi
