@@ -1,0 +1,299 @@
+name: build-dshbox2
+
+# DshBox 第 2 层：ClassLoader + ApplicationInfo + ActivityThread 签名探测
+# 第 1 层已验证：PackageManager.getPackageArchiveInfo 能拿到 guest 的 pkg/launchActivity/services/sourceDir
+# 这一层要做四件事，任何一步失败都能立刻看出来：
+#   1) 从 guest APK 里解出 lib/arm64-v8a/*.so 到自己私有目录（复用验证过的 ZipFile 逻辑）
+#   2) 构造 ApplicationInfo（sourceDir / nativeLibraryDir / dataDir / processName）
+#   3) new PathClassLoader(apk, libDir, hostCL)，然后 loadClass("com.uo.sdk.SplashActivity")
+#      —— 这一步过了，说明 guest 的 dex 真的挂进来了
+#   4) 反射列出 ActivityThread 所有含 "PackageInfo" 的方法及参数类型
+#      —— 这是第 3 层（PM 桩）和第 4 层（Activity 拉起）必须先知道的签名
+on:
+  push:
+    paths:
+      - '.github/workflows/build-dshbox2.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: write-project
+        run: |
+          set -e
+          rm -rf dshbox && mkdir -p dshbox/app/src/main/java/com/dsh/box
+          printf 'rootProject.name = "DshBox"\ninclude ":app"\n' > dshbox/settings.gradle
+          cat > dshbox/build.gradle <<'EOF'
+          buildscript {
+              repositories { google(); mavenCentral() }
+              dependencies { classpath 'com.android.tools.build:gradle:8.5.2' }
+          }
+          allprojects { repositories { google(); mavenCentral() } }
+          EOF
+          cat > dshbox/app/build.gradle <<'EOF'
+          apply plugin: 'com.android.application'
+          android {
+              namespace 'com.dsh.box'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.dsh.box'
+                  minSdk 26
+                  targetSdk 34
+                  versionCode 2
+                  versionName '2.0'
+              }
+              buildTypes { debug { signingConfig signingConfigs.debug } }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              lint { abortOnError false }
+          }
+          EOF
+          cat > dshbox/app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+              <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+              <application android:label="DshBox2" android:allowBackup="false">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+          echo ok
+
+      - name: write-main
+        run: |
+          cat > dshbox/app/src/main/java/com/dsh/box/MainActivity.java <<'EOF'
+          package com.dsh.box;
+
+          import android.app.Activity;
+          import android.content.pm.ApplicationInfo;
+          import android.content.pm.PackageInfo;
+          import android.content.pm.PackageManager;
+          import android.graphics.Color;
+          import android.os.Bundle;
+          import android.os.Environment;
+          import android.util.Log;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.widget.Button;
+          import android.widget.LinearLayout;
+          import android.widget.ScrollView;
+          import android.widget.TextView;
+
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.InputStream;
+          import java.lang.reflect.Method;
+          import java.util.Arrays;
+          import java.util.Enumeration;
+          import java.util.zip.ZipEntry;
+          import java.util.zip.ZipFile;
+
+          public class MainActivity extends Activity {
+              private static final String TAG = "DshBox2";
+              private TextView out;
+
+              @Override protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setPadding(20, 40, 20, 20);
+
+                  Button b1 = new Button(this);
+                  b1.setText("1) 解 so + ClassLoader + loadClass");
+                  b1.setOnClickListener(new View.OnClickListener() {
+                      @Override public void onClick(View v) { doLoad(); }
+                  });
+                  root.addView(b1);
+
+                  Button b2 = new Button(this);
+                  b2.setText("2) 列 ActivityThread 的 PackageInfo 方法");
+                  b2.setOnClickListener(new View.OnClickListener() {
+                      @Override public void onClick(View v) { doAt(); }
+                  });
+                  root.addView(b2);
+
+                  ScrollView sv = new ScrollView(this);
+                  out = new TextView(this);
+                  out.setTextSize(10);
+                  out.setTextColor(Color.WHITE);
+                  out.setGravity(Gravity.START);
+                  sv.addView(out);
+                  root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+                  setContentView(root);
+                  Log.i(TAG, "DshBox2 up");
+              }
+
+              private void log(String s) { Log.i(TAG, s); out.append(s + "\n"); }
+
+              private File guestApk() {
+                  File dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                  File f = new File(dl, "uma_cn.apk");
+                  if (f.exists()) return f;
+                  File g = new File(dl, "syyjsn_2.0.5.11220.09221715_20260922_052111_fbd41.apk");
+                  return g.exists() ? g : null;
+              }
+
+              private int extractSo(File apk, File libDir) throws Exception {
+                  int n = 0;
+                  ZipFile zf = new ZipFile(apk);
+                  try {
+                      Enumeration<? extends ZipEntry> en = zf.entries();
+                      while (en.hasMoreElements()) {
+                          ZipEntry ze = en.nextElement();
+                          String z = ze.getName();
+                          if (!z.startsWith("lib/arm64-v8a/") || !z.endsWith(".so")) continue;
+                          String base = z.substring("lib/arm64-v8a/".length());
+                          if (base.contains("/")) continue;
+                          File dst = new File(libDir, base);
+                          if (dst.exists() && dst.length() == ze.getSize() && dst.length() > 0) { n++; continue; }
+                          InputStream in = zf.getInputStream(ze);
+                          FileOutputStream fo = new FileOutputStream(dst);
+                          byte[] buf = new byte[262144];
+                          int r;
+                          while ((r = in.read(buf)) > 0) fo.write(buf, 0, r);
+                          in.close(); fo.close();
+                          n++;
+                      }
+                  } finally { zf.close(); }
+                  return n;
+              }
+
+              private void doLoad() {
+                  out.setText("");
+                  File apk = guestApk();
+                  if (apk == null) { log("no guest apk in Download"); return; }
+                  log("guest apk = " + apk + "  " + (apk.length() / 1048576) + "MB");
+                  try {
+                      PackageManager pm = getPackageManager();
+                      PackageInfo pi = pm.getPackageArchiveInfo(apk.getAbsolutePath(),
+                              PackageManager.GET_ACTIVITIES | PackageManager.GET_META_DATA);
+                      if (pi == null) { log("getPackageArchiveInfo null"); return; }
+                      ApplicationInfo ai = pi.applicationInfo;
+                      String pkg = pi.packageName;
+                      log("pkg = " + pkg + "  ver=" + pi.versionName);
+
+                      File base = new File(getFilesDir(), "guest/" + pkg);
+                      File libDir = new File(base, "lib");
+                      File dataDir = new File(base, "data");
+                      libDir.mkdirs(); dataDir.mkdirs();
+
+                      int nso = extractSo(apk, libDir);
+                      log("so extracted = " + nso + " -> " + libDir);
+
+                      ai.sourceDir = apk.getAbsolutePath();
+                      ai.publicSourceDir = apk.getAbsolutePath();
+                      ai.nativeLibraryDir = libDir.getAbsolutePath();
+                      ai.dataDir = dataDir.getAbsolutePath();
+                      ai.processName = pkg;
+                      log("ai ready: sourceDir/nativeLibraryDir/dataDir/processName 已设置");
+
+                      ClassLoader host = getClassLoader();
+                      ClassLoader gcl;
+                      try {
+                          gcl = new dalvik.system.PathClassLoader(apk.getAbsolutePath(), libDir.getAbsolutePath(), host);
+                      } catch (Throwable t) {
+                          log("PathClassLoader(3arg) failed: " + t + "  → 退回 2 参构造");
+                          gcl = new dalvik.system.PathClassLoader(apk.getAbsolutePath(), host);
+                      }
+                      log("guest ClassLoader = " + gcl.getClass().getName());
+
+                      String launch = null;
+                      if (pi.activities != null) {
+                          for (android.content.pm.ActivityInfo a : pi.activities) {
+                              if (a.exported && a.name != null) { launch = a.name; break; }
+                          }
+                      }
+                      log("launch candidate = " + launch);
+                      if (launch != null) {
+                          try {
+                              Class<?> c = gcl.loadClass(launch);
+                              log(">>> loadClass OK: " + c.getName() + "  loader=" + c.getClassLoader().getClass().getSimpleName());
+                          } catch (Throwable t) {
+                              log(">>> loadClass FAILED: " + t);
+                          }
+                      }
+                      for (String cn : new String[]{"com.bili.sdk.App", "com.uo.sdk.SplashActivity"}) {
+                          try { Class<?> c = gcl.loadClass(cn); log("  " + cn + " -> " + c); }
+                          catch (Throwable t) { log("  " + cn + " -> " + t.getClass().getSimpleName()); }
+                      }
+
+                      Class<?> atCls = Class.forName("android.app.ActivityThread");
+                      Object at = atCls.getDeclaredMethod("currentActivityThread").invoke(null);
+                      log("ActivityThread = " + at);
+                      for (Method m : atCls.getDeclaredMethods()) {
+                          if (m.getName().toLowerCase().contains("packageinfo"))
+                              log("  AT." + m.getName() + "(" + Arrays.toString(m.getParameterTypes()) + ")");
+                      }
+                  } catch (Throwable t) {
+                      log("ERR " + t);
+                      Log.e(TAG, "doLoad", t);
+                  }
+              }
+
+              private void doAt() {
+                  out.setText("");
+                  try {
+                      Class<?> atCls = Class.forName("android.app.ActivityThread");
+                      Object at = atCls.getDeclaredMethod("currentActivityThread").invoke(null);
+                      log("AT = " + at);
+                      for (Method m : atCls.getDeclaredMethods()) {
+                          String n = m.getName();
+                          if (n.contains("PackageInfo") || n.contains("CompatibilityInfo") || n.contains("LoadedApk"))
+                              log("  " + n + "(" + Arrays.toString(m.getParameterTypes()) + ")");
+                      }
+                      Class<?> c2 = Class.forName("android.app.LoadedApk");
+                      log("LoadedApk methods:");
+                      for (Method m : c2.getDeclaredMethods()) {
+                          if (m.getName().contains("ApplicationInfo") || m.getName().contains("makeApplication"))
+                              log("  LA." + m.getName() + "(" + Arrays.toString(m.getParameterTypes()) + ")");
+                      }
+                  } catch (Throwable t) { log("ERR " + t); }
+              }
+          }
+          EOF
+          wc -l dshbox/app/src/main/java/com/dsh/box/MainActivity.java
+
+      - name: gradle
+        run: |
+          set -x
+          cd dshbox
+          echo "org.gradle.jvmargs=-Xmx4g" > gradle.properties
+          wget -q https://services.gradle.org/distributions/gradle-8.7-bin.zip
+          unzip -q gradle-8.7-bin.zip
+          ./gradle-8.7/bin/gradle :app:assembleDebug --no-daemon 2>&1 | tail -20
+          ls -l app/build/outputs/apk/debug/ || true
+
+      - name: publish
+        if: always()
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          A=dshbox/app/build/outputs/apk/debug/app-debug.apk
+          if [ -f "$A" ]; then
+            NAME="dshbox2-$(date -u +%m%d-%H%M).apk"
+            cp "$A" "$NAME"; ls -l "$NAME"
+            gh release view builds -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create builds -R "$GITHUB_REPOSITORY" --title builds --notes builds
+            gh release upload builds "$NAME" -R "$GITHUB_REPOSITORY" --clobber
+          fi
