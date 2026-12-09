@@ -1,0 +1,326 @@
+name: build-dshbox5
+
+# DshBox 第 5 层：同第 4 层代码，但把 gradle 完整日志打出来（第 4 层 `| tail -20` 吞了退出码，
+# 编译失败也显示 success、产物为空，定位不到错误）。
+# 同时修两处小问题：
+#   1) loadClass 的日志顺序（先 load 再打 OK）
+#   2) 方案 A/B 都失败时打印明确标记，方便一眼看到
+on:
+  push:
+    paths:
+      - '.github/workflows/build-dshbox5.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: write-project
+        run: |
+          set -e
+          rm -rf dshbox && mkdir -p dshbox/app/src/main/java/com/dsh/box
+          printf 'rootProject.name = "DshBox"\ninclude ":app"\n' > dshbox/settings.gradle
+          cat > dshbox/build.gradle <<'EOF'
+          buildscript {
+              repositories { google(); mavenCentral() }
+              dependencies { classpath 'com.android.tools.build:gradle:8.5.2' }
+          }
+          allprojects { repositories { google(); mavenCentral() } }
+          EOF
+          cat > dshbox/app/build.gradle <<'EOF'
+          apply plugin: 'com.android.application'
+          android {
+              namespace 'com.dsh.box'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.dsh.box'
+                  minSdk 26
+                  targetSdk 34
+                  versionCode 5
+                  versionName '5.0'
+              }
+              buildTypes { debug { signingConfig signingConfigs.debug } }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              lint { abortOnError false }
+          }
+          EOF
+          cat > dshbox/app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+              <application android:label="DshBox5" android:allowBackup="false">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+          echo ok
+
+      - name: write-main
+        run: |
+          cat > dshbox/app/src/main/java/com/dsh/box/MainActivity.java <<'EOF'
+          package com.dsh.box;
+
+          import android.app.Activity;
+          import android.content.pm.ApplicationInfo;
+          import android.content.pm.PackageInfo;
+          import android.content.pm.PackageManager;
+          import android.graphics.Color;
+          import android.os.Bundle;
+          import android.os.Environment;
+          import android.util.Log;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.widget.Button;
+          import android.widget.LinearLayout;
+          import android.widget.ScrollView;
+          import android.widget.TextView;
+
+          import java.io.ByteArrayOutputStream;
+          import java.io.File;
+          import java.io.FileInputStream;
+          import java.io.FileOutputStream;
+          import java.io.InputStream;
+          import java.nio.ByteBuffer;
+          import java.util.ArrayList;
+          import java.util.Enumeration;
+          import java.util.List;
+          import java.util.zip.ZipEntry;
+          import java.util.zip.ZipFile;
+
+          public class MainActivity extends Activity {
+              private static final String TAG = "DshBox5";
+              private TextView out;
+
+              @Override protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  LinearLayout root = new LinearLayout(this);
+                  root.setOrientation(LinearLayout.VERTICAL);
+                  root.setPadding(20, 40, 20, 20);
+                  Button b1 = new Button(this);
+                  b1.setText("装载 guest（A:只读副本 / B:内存 dex）");
+                  b1.setOnClickListener(new View.OnClickListener() {
+                      @Override public void onClick(View v) {
+                          new Thread(new Runnable() { public void run() { doLoad(); } }).start();
+                      }
+                  });
+                  root.addView(b1);
+                  ScrollView sv = new ScrollView(this);
+                  out = new TextView(this);
+                  out.setTextSize(10);
+                  out.setTextColor(Color.WHITE);
+                  out.setGravity(Gravity.START);
+                  sv.addView(out);
+                  root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+                  setContentView(root);
+                  Log.i(TAG, "DshBox5 up");
+              }
+
+              private void log(final String s) {
+                  Log.i(TAG, s);
+                  runOnUiThread(new Runnable() { public void run() { out.append(s + "\n"); } });
+              }
+
+              private File guestApk() {
+                  File dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                  File f = new File(dl, "uma_cn.apk");
+                  return f.exists() ? f : null;
+              }
+
+              private void copyFile(File src, File dst) throws Exception {
+                  FileInputStream in = new FileInputStream(src);
+                  FileOutputStream fo = new FileOutputStream(dst);
+                  byte[] buf = new byte[1048576];
+                  int r;
+                  while ((r = in.read(buf)) > 0) fo.write(buf, 0, r);
+                  in.close(); fo.close();
+              }
+
+              private byte[] readAll(InputStream in) throws Exception {
+                  ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                  byte[] buf = new byte[262144];
+                  int r;
+                  while ((r = in.read(buf)) > 0) bo.write(buf, 0, r);
+                  in.close();
+                  return bo.toByteArray();
+              }
+
+              private int extractSo(File apk, File libDir) throws Exception {
+                  int n = 0;
+                  ZipFile zf = new ZipFile(apk);
+                  try {
+                      Enumeration<? extends ZipEntry> en = zf.entries();
+                      while (en.hasMoreElements()) {
+                          ZipEntry ze = en.nextElement();
+                          String z = ze.getName();
+                          if (!z.startsWith("lib/arm64-v8a/") || !z.endsWith(".so")) continue;
+                          String base = z.substring("lib/arm64-v8a/".length());
+                          if (base.contains("/")) continue;
+                          File dst = new File(libDir, base);
+                          if (dst.exists() && dst.length() == ze.getSize() && dst.length() > 0) { n++; continue; }
+                          InputStream in = zf.getInputStream(ze);
+                          FileOutputStream fo = new FileOutputStream(dst);
+                          byte[] buf = new byte[262144];
+                          int r;
+                          while ((r = in.read(buf)) > 0) fo.write(buf, 0, r);
+                          in.close(); fo.close();
+                          n++;
+                      }
+                  } finally { zf.close(); }
+                  return n;
+              }
+
+              private void doLoad() {
+                  File apk = guestApk();
+                  if (apk == null) { log("no uma_cn.apk"); return; }
+                  try {
+                      PackageManager pm = getPackageManager();
+                      PackageInfo pi = pm.getPackageArchiveInfo(apk.getAbsolutePath(),
+                              PackageManager.GET_ACTIVITIES | PackageManager.GET_META_DATA);
+                      if (pi == null) { log("archiveInfo null"); return; }
+                      ApplicationInfo ai = pi.applicationInfo;
+                      String pkg = pi.packageName;
+                      log("pkg = " + pkg);
+
+                      File base = new File(getFilesDir(), "guest/" + pkg);
+                      File libDir = new File(base, "lib");
+                      File dataDir = new File(base, "data");
+                      libDir.mkdirs(); dataDir.mkdirs();
+
+                      File localApk = new File(base, "base.apk");
+                      if (localApk.exists()) localApk.setWritable(true);
+                      if (!localApk.exists() || localApk.length() != apk.length()) {
+                          log("copying " + (apk.length() / 1048576) + "MB");
+                          long t0 = System.currentTimeMillis();
+                          copyFile(apk, localApk);
+                          log("copied in " + (System.currentTimeMillis() - t0) + "ms");
+                      } else log("private copy cached");
+
+                      int nso = extractSo(localApk, libDir);
+                      log("so extracted = " + nso);
+
+                      ai.sourceDir = localApk.getAbsolutePath();
+                      ai.publicSourceDir = localApk.getAbsolutePath();
+                      ai.nativeLibraryDir = libDir.getAbsolutePath();
+                      ai.dataDir = dataDir.getAbsolutePath();
+                      ai.processName = pkg;
+
+                      List<String> dexNames = new ArrayList<String>();
+                      ZipFile zf = new ZipFile(localApk);
+                      Enumeration<? extends ZipEntry> en = zf.entries();
+                      while (en.hasMoreElements()) {
+                          String nm = en.nextElement().getName();
+                          if (nm.endsWith(".dex") && nm.indexOf('/') < 0) dexNames.add(nm);
+                      }
+                      zf.close();
+                      log("dex entries: " + dexNames);
+
+                      ClassLoader host = getClassLoader();
+                      ClassLoader gcl = null;
+
+                      try {
+                          boolean ro = localApk.setReadOnly();
+                          log("setReadOnly=" + ro + " canWrite=" + localApk.canWrite());
+                          gcl = new dalvik.system.PathClassLoader(localApk.getAbsolutePath(), libDir.getAbsolutePath(), host);
+                          log(">>> 方案A OK: PathClassLoader");
+                      } catch (Throwable t) {
+                          log("方案A 失败: " + t);
+                      }
+
+                      if (gcl == null) {
+                          try {
+                              ZipFile z2 = new ZipFile(localApk);
+                              int cnt = dexNames.size();
+                              ByteBuffer[] bufs = new ByteBuffer[cnt];
+                              for (int i = 0; i < cnt; i++) {
+                                  String nm = dexNames.get(i);
+                                  byte[] data = readAll(z2.getInputStream(z2.getEntry(nm)));
+                                  bufs[i] = ByteBuffer.wrap(data);
+                                  log("  mem dex " + nm + " = " + data.length + "B");
+                              }
+                              z2.close();
+                              Class<?> c = Class.forName("dalvik.system.InMemoryDexClassLoader");
+                              java.lang.reflect.Constructor<?> ctor =
+                                      c.getConstructor(ByteBuffer[].class, ClassLoader.class);
+                              Object o = ctor.newInstance(bufs, host);
+                              gcl = (ClassLoader) o;
+                              log(">>> 方案B OK: InMemoryDexClassLoader");
+                          } catch (Throwable t) {
+                              log("方案B 失败: " + t);
+                          }
+                      }
+
+                      if (gcl == null) { log(">>> 两种方案都失败，dex 挂不进来"); return; }
+
+                      String launch = null;
+                      if (pi.activities != null) {
+                          for (int i = 0; i < pi.activities.length; i++) {
+                              android.content.pm.ActivityInfo a = pi.activities[i];
+                              if (a.exported && a.name != null) { launch = a.name; break; }
+                          }
+                      }
+                      log("launch = " + launch);
+                      if (launch != null) {
+                          try { log(">>> loadClass OK: " + gcl.loadClass(launch).getName()); }
+                          catch (Throwable t) { log(">>> loadClass FAILED: " + t); }
+                      }
+                      String[] probe = {"com.bili.sdk.App", "com.uo.sdk.SplashActivity",
+                              "jp.co.cygames.umamusume_activity.UmamusumeActivity", "UnityEngine.Time"};
+                      for (int i = 0; i < probe.length; i++) {
+                          try { Class<?> c2 = gcl.loadClass(probe[i]); log("  " + probe[i] + " -> OK"); }
+                          catch (Throwable t) { log("  " + probe[i] + " -> " + t.getClass().getSimpleName()); }
+                      }
+                  } catch (Throwable t) {
+                      log("ERR " + t);
+                      Log.e(TAG, "doLoad", t);
+                  }
+              }
+          }
+          EOF
+          wc -l dshbox/app/src/main/java/com/dsh/box/MainActivity.java
+
+      - name: gradle
+        run: |
+          cd dshbox
+          echo "org.gradle.jvmargs=-Xmx4g" > gradle.properties
+          wget -q https://services.gradle.org/distributions/gradle-8.7-bin.zip
+          unzip -q gradle-8.7-bin.zip
+          ./gradle-8.7/bin/gradle :app:assembleDebug --no-daemon > g.log 2>&1
+          echo "gradle exit=$?"
+          grep -nE 'error:|FAILURE|What went wrong|Execution failed|\.java:' g.log | head -30 || true
+          tail -25 g.log
+          find . -name "*.apk" 2>/dev/null | head
+
+      - name: publish
+        if: always()
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          A=$(find dshbox -name "app-debug.apk" | head -1)
+          echo "found apk: $A"
+          if [ -n "$A" ]; then
+            NAME="dshbox5-$(date -u +%m%d-%H%M).apk"
+            cp "$A" "$NAME"; ls -l "$NAME"
+            gh release view builds -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create builds -R "$GITHUB_REPOSITORY" --title builds --notes builds
+            gh release upload builds "$NAME" -R "$GITHUB_REPOSITORY" --clobber
+          fi
