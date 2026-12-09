@@ -1,8 +1,9 @@
 name: blackbox-build
 
-# 晚加载 v14：注入块移到 handleBindApplication 的 isInit() 早退之前（v12/v13 插在它之后，
-#            guest 二次 bind 时整段被 return 跳过 → 表现为「偶发不注入 / 没响应」）
-#            容器自己从 base.apk 解 arm64 so；准备块只在首次 IO；判据 dsh-v14
+# 晚加载 v15：在 v14 基础上，再于 createPackageContext 之前**强制**写一次 applicationInfo.nativeLibraryDir
+#            （怀疑 getBPackageManager().getPackageInfo() 返回的 ApplicationInfo 与后面用的不是同一对象，
+#              导致 v14 的重定向实际没生效 → Hachimi dlopen("libmain_orig.so") 走宿主路径 → 自循环 1159 次）
+#            容器自己从 base.apk 解 arm64 so；准备块只在首次 IO；判据 dsh-v15
 on:
   push:
     paths:
@@ -76,9 +77,10 @@ jobs:
 
           bt = root / "Bcore/src/main/java/top/niunaijun/blackbox/app/BActivityThread.java"
           b = bt.read_text(encoding="utf-8")
+          anchor3 = "        Context packageContext = createPackageContext(applicationInfo);"
 
           block = (
-            "        String __dshMark = \"dsh-v14\";\n"
+            "        String __dshMark = \"dsh-v15\";\n"
             "        android.util.Log.i(\"BB_INJECT\", \"bind pkg=\" + packageName + \" proc=\" + processName);\n"
             "        if (\"com.bilibili.umamusu\".equals(processName)) {\n"
             "            final java.io.File __nl = new java.io.File(top.niunaijun.blackbox.BlackBoxCore.getContext().getFilesDir(), \"nativelib\");\n"
@@ -119,10 +121,11 @@ jobs:
             "                            __cnt++;\n"
             "                        }\n"
             "                        __zf.close();\n"
-            "                        for (String __mn : new String[]{\"libmain.so\", \"libmain_orig.so\"}) {\n"
-            "                            java.io.File __d = new java.io.File(__nl, __mn);\n"
-            "                            if (__d.exists()) { __d.delete(); }\n"
-            "                            android.system.Os.symlink(new java.io.File(__origLib, \"libmain.so\").getAbsolutePath(), __d.getAbsolutePath());\n"
+            "                        java.io.File __lmo = new java.io.File(__nl, \"libmain.so\");\n"
+            "                        java.io.File __loo = new java.io.File(__nl, \"libmain_orig.so\");\n"
+            "                        if (__lmo.exists() && __lmo.length() > 10000) {\n"
+            "                            if (__loo.exists()) { __loo.delete(); }\n"
+            "                            java.nio.file.Files.copy(__lmo.toPath(), __loo.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);\n"
             "                        }\n"
             "                        android.util.Log.i(\"BB_INJECT\", \"prep done extracted=\" + __cnt + \" in \" + (android.os.SystemClock.elapsedRealtime() - __t0) + \"ms\");\n"
             "                    }\n"
@@ -157,10 +160,17 @@ jobs:
             "            } }).start();\n"
             "        }\n")
 
+          force = (
+            "        if (\"com.bilibili.umamusu\".equals(processName)) {\n"
+            "            applicationInfo.nativeLibraryDir = new java.io.File(top.niunaijun.blackbox.BlackBoxCore.getContext().getFilesDir(), \"nativelib\").getAbsolutePath();\n"
+            "            android.util.Log.i(\"BB_INJECT\", \"dir forced=\" + applicationInfo.nativeLibraryDir);\n"
+            "        }\n")
+
           anchorM = "    public synchronized void handleBindApplication(String packageName, String processName) {"
-          if anchorM in b and "dsh-v14" not in b:
+          if anchorM in b and "dsh-v15" not in b:
               b = b.replace(anchorM, anchorM + "\n" + block, 1)
-              bt.write_text(b, encoding="utf-8"); print("OK v14 inject at method head (before isInit guard)")
+              b = b.replace(anchor3, force + anchor3, 1)
+              bt.write_text(b, encoding="utf-8"); print("OK v15 inject: method head + anchor3 force dir")
           PY
       - name: 编译
         run: |
