@@ -2,19 +2,18 @@ name: build-acedef
 
 # libacedef.so —— 把 ACE(libtersafe2.so) 的终止原语桩化
 #
-# 依据（2026-12-12 静态解析 tp.so）：
-#   .rela.dyn 里 kill/ptrace/_exit/exit/abort 的 GOT 槽位：
-#     kill     0x4b3ba8 / 0x4b43d8
-#     ptrace   0x4b3f98 / 0x4b4af0
-#     _exit    0x4b3c30
-#     exit     0x4b3e30
-#     abort    0x4b3ff0
-#   代码侧 4 处引用（0xe6a84 / 0xe6be8 / 0xe72ac / 0xe752c）都是
-#   ADRP + LDR x,[GOT] 之后经 OLLVM dispatcher 尾调用，所以改 GOT 即可，
-#   不必碰 .text（避开 ACE 的代码 CRC）。
+# GOT 槽位来自 .rela.dyn 的 r_offset：
+#   kill   0x4b3ba8 / 0x4b43d8
+#   ptrace 0x4b3f98 / 0x4b4af0
+#   _exit  0x4b3c30
+#   exit   0x4b3e30
+#   abort  0x4b3ff0
+# 代码侧仅 4 处引用（0xe6a84 / 0xe6be8 / 0xe72ac / 0xe752c），都是
+# ADRP + LDR x,[GOT] 之后经 OLLVM dispatcher 尾调用 → 改 GOT 即可，
+# 不碰 .text，避开 ACE 的代码 CRC。
 #
-# 加载后用 dl_iterate_phdr 取 libtersafe2.so 基址（探针 4 已证该调用不被 ACE 杀），
-# mprotect 改成可写 → 写桩 → 恢复 PROT_READ。
+# 用 dl_iterate_phdr 取 libtersafe2.so 基址（探针 4 已证该调用不被 ACE 杀），
+# mprotect 可写 → 写桩 → 恢复 PROT_READ。
 on:
   push:
     paths:
@@ -32,140 +31,122 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: NDK
+      - name: locate-ndk
         run: |
-          echo "y" | sudo ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager --install "ndk;26.1.10909125" > /dev/null 2>&1 || true
-          ls ${ANDROID_HOME}/ndk || true
+          set -x
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_HOME"
+          echo "ANDROID_NDK_LATEST_HOME=$ANDROID_NDK_LATEST_HOME"
+          ls -d /usr/local/lib/android/sdk/ndk/* 2>/dev/null || true
+          ls -d $ANDROID_HOME/ndk/* 2>/dev/null || true
 
       - name: write-source
         run: |
-          mkdir -p acedef/jni
+          mkdir -p acedef/jni acedef/out
           cat > acedef/jni/acedef.c <<'SRCEOF'
-          /* libacedef.so —— ACE 终止原语桩化
-           *
-           * 原理：libtersafe2.so 判定失败后靠 GOT 里的 kill/ptrace/_exit/exit/abort
-           * 杀进程或反调试。这些符号在 .rela.dyn 里有确定的 GOT 槽位（r_offset）。
-           * 在 JNI_OnLoad 里按 base + r_offset 定位，mprotect 成可写后换成空实现。
-           *
-           * 不碰任何代码段 —— ACE 若做代码 CRC 也发现不了。
-           * 定位 so 基址用 dl_iterate_phdr，不 dlopen（探针 4 已证不被杀）。
-           */
-          #define _GNU_SOURCE
-          #include <jni.h>
-          #include <stdio.h>
-          #include <string.h>
-          #include <stdint.h>
-          #include <unistd.h>
-          #include <dlfcn.h>
-          #include <sys/mman.h>
-          #include <android/log.h>
+#define _GNU_SOURCE
+#include <jni.h>
+#include <stdio.h>
+#include <string.h>
+#include <stdint.h>
+#include <unistd.h>
+#include <dlfcn.h>
+#include <sys/mman.h>
+#include <android/log.h>
 
-          #define TAG "dshacedef"
-          #define LOGI(...) __android_log_print(ANDROID_LOG_INFO,  TAG, __VA_ARGS__)
+#define TAG "dshacedef"
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
+#define TP_NAME "libtersafe2.so"
 
-          #define TP_NAME  "libtersafe2.so"
+static const struct { uintptr_t off; const char *name; } TP_SLOTS[] = {
+    { 0x4b3ba8, "kill"   },
+    { 0x4b43d8, "kill"   },
+    { 0x4b3f98, "ptrace" },
+    { 0x4b4af0, "ptrace" },
+    { 0x4b3c30, "exit"   },
+    { 0x4b3e30, "exit"   },
+    { 0x4b3ff0, "abort"  },
+};
 
-          static const struct { uintptr_t off; const char *name; } TP_SLOTS[] = {
-              { 0x4b3ba8, "kill"       },
-              { 0x4b43d8, "kill"       },
-              { 0x4b3f98, "ptrace"     },
-              { 0x4b4af0, "ptrace"     },
-              { 0x4b3c30, "_exit"      },
-              { 0x4b3e30, "exit"       },
-              { 0x4b3ff0, "abort"      },
-          };
+static int  stub_kill(pid_t pid, int sig) { LOGI("kill(%d,%d) 被拦下", (int)pid, sig); return 0; }
+static long stub_ptrace(long req, long pid, void *a, void *d) { LOGI("ptrace(%ld,%ld) 被拦下", req, pid); return 0; }
+static void stub_exit(int code) { LOGI("exit(%d) 被拦下", code); }
+static void stub_abort(void) { LOGI("abort 被拦下"); }
 
-          static int  stub_kill(pid_t pid, int sig)              { LOGI("kill(%d,%d) 被拦下", (int)pid, sig); return 0; }
-          static long stub_ptrace(long req, long pid, void *a, void *d) { LOGI("ptrace(%ld,%ld) 被拦下", req, pid); return 0; }
-          static void stub_exit(int code)                        { LOGI("exit(%d) 被拦下", code); }
-          static void stub_abort(void)                           { LOGI("abort 被拦下"); }
+static int g_done = 0;
 
-          static int g_done = 0;
+static void write_slot(uintptr_t addr, void *fn, const char *name) {
+    long pg = sysconf(_SC_PAGESIZE);
+    uintptr_t page = addr & ~(uintptr_t)(pg - 1);
+    if (mprotect((void *)page, (size_t)pg, PROT_READ | PROT_WRITE) != 0) {
+        LOGI("mprotect 失败 %s", name);
+        return;
+    }
+    void *old = *(void **)addr;
+    *(void **)addr = fn;
+    mprotect((void *)page, (size_t)pg, PROT_READ);
+    LOGI("桩: %s @%p %p -> %p", name, (void *)addr, old, fn);
+}
 
-          static void write_slot(uintptr_t addr, void *fn, const char *name) {
-              long pg = sysconf(_SC_PAGESIZE);
-              uintptr_t page = addr & ~(uintptr_t)(pg - 1);
-              if (mprotect((void *)page, (size_t)pg, PROT_READ | PROT_WRITE) != 0) {
-                  LOGI("mprotect 失败 %s", name);
-                  return;
-              }
-              void *old = *(void **)addr;
-              *(void **)addr = fn;
-              mprotect((void *)page, (size_t)pg, PROT_READ);
-              LOGI("桩: %s @%p  %p -> %p", name, (void *)addr, old, fn);
-          }
+struct find_ctx { const char *want; void *base; int found; };
 
-          struct find_ctx { const char *want; void *base; int found; };
+static int phdr_cb(struct dl_phdr_info *info, size_t sz, void *data) {
+    struct find_ctx *c = (struct find_ctx *)data;
+    if (info->dlpi_name && info->dlpi_name[0] && strstr(info->dlpi_name, c->want)) {
+        c->base = (void *)(uintptr_t)info->dlpi_addr;
+        c->found = 1;
+        LOGI("命中 %s 基址=%p", info->dlpi_name, c->base);
+        return 1;
+    }
+    return 0;
+}
 
-          static int phdr_cb(struct dl_phdr_info *info, size_t sz, void *data) {
-              struct find_ctx *c = (struct find_ctx *)data;
-              if (info->dlpi_name && info->dlpi_name[0] && strstr(info->dlpi_name, c->want)) {
-                  c->base = (void *)(uintptr_t)info->dlpi_addr;
-                  c->found = 1;
-                  LOGI("命中 %s  基址=%p", info->dlpi_name, c->base);
-                  return 1;
-              }
-              return 0;
-          }
+__attribute__((visibility("default")))
+int acedef_install(void) {
+    if (g_done) return 0;
+    struct find_ctx c = { TP_NAME, NULL, 0 };
+    dl_iterate_phdr(phdr_cb, &c);
+    if (!c.found || !c.base) {
+        LOGI("%s 未加载", TP_NAME);
+        return -1;
+    }
+    char *base = (char *)c.base;
+    for (unsigned i = 0; i < sizeof(TP_SLOTS) / sizeof(TP_SLOTS[0]); i++) {
+        uintptr_t addr = (uintptr_t)(base + TP_SLOTS[i].off);
+        void *fn = NULL;
+        if (!strcmp(TP_SLOTS[i].name, "kill"))   fn = (void *)stub_kill;
+        if (!strcmp(TP_SLOTS[i].name, "ptrace")) fn = (void *)stub_ptrace;
+        if (!strcmp(TP_SLOTS[i].name, "exit"))   fn = (void *)stub_exit;
+        if (!strcmp(TP_SLOTS[i].name, "abort"))  fn = (void *)stub_abort;
+        if (fn) write_slot(addr, fn, TP_SLOTS[i].name);
+    }
+    g_done = 1;
+    LOGI("ACE 终止原语全部桩化完成");
+    return 0;
+}
 
-          __attribute__((visibility("default")))
-          int acedef_install(void) {
-              if (g_done) return 0;
-
-              struct find_ctx c = { TP_NAME, NULL, 0 };
-              dl_iterate_phdr(phdr_cb, &c);
-              if (!c.found || !c.base) {
-                  LOGI("%s 未加载，等待下一次", TP_NAME);
-                  return -1;
-              }
-
-              char *base = (char *)c.base;
-              for (unsigned i = 0; i < sizeof(TP_SLOTS) / sizeof(TP_SLOTS[0]); i++) {
-                  uintptr_t addr = (uintptr_t)(base + TP_SLOTS[i].off);
-                  void *fn = NULL;
-                  if (!strcmp(TP_SLOTS[i].name, "kill"))   fn = (void *)stub_kill;
-                  if (!strcmp(TP_SLOTS[i].name, "ptrace")) fn = (void *)stub_ptrace;
-                  if (!strcmp(TP_SLOTS[i].name, "_exit"))  fn = (void *)stub_exit;
-                  if (!strcmp(TP_SLOTS[i].name, "exit"))   fn = (void *)stub_exit;
-                  if (!strcmp(TP_SLOTS[i].name, "abort"))  fn = (void *)stub_abort;
-                  if (fn) write_slot(addr, fn, TP_SLOTS[i].name);
-              }
-
-              g_done = 1;
-              LOGI("ACE 终止原语全部桩化完成");
-              return 0;
-          }
-
-          JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
-              LOGI("libacedef loaded");
-              acedef_install();
-              return JNI_VERSION_1_6;
-          }
-          SRCEOF
-          cat > acedef/jni/CMakeLists.txt <<'CMEOF'
-          cmake_minimum_required(VERSION 3.18)
-          project(acedef C)
-          add_library(acedef SHARED acedef.c)
-          find_library(log-lib log)
-          target_link_libraries(acedef ${log-lib} dl)
-          set_target_properties(acedef PROPERTIES
-              C_STANDARD 11
-              LIBRARY_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/out)
-          CMEOF
+JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
+    LOGI("libacedef loaded");
+    acedef_install();
+    return JNI_VERSION_1_6;
+}
+SRCEOF
           wc -l acedef/jni/acedef.c
+          head -3 acedef/jni/acedef.c
 
       - name: compile
         run: |
-          set -e
-          NDK=$(ls -d ${ANDROID_HOME}/ndk/* 2>/dev/null | tail -1)
+          NDK="$ANDROID_NDK_LATEST_HOME"
+          [ -d "$NDK" ] || NDK=$(ls -d /usr/local/lib/android/sdk/ndk/* 2>/dev/null | tail -1)
+          [ -d "$NDK" ] || NDK=$(ls -d $ANDROID_HOME/ndk/* 2>/dev/null | tail -1)
           echo "NDK=$NDK"
-          TOOL=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
-          $TOOL/aarch64-linux-android26-clang \
-            -shared -fPIC -O2 -o acedef/out/libacedef.so \
-            acedef/jni/acedef.c -llog -ldl 2>acedef/err.log || true
-          cat acedef/err.log || true
-          ls -l acedef/out/ 2>/dev/null
-          $TOOL/llvm-readelf -s acedef/out/libacedef.so 2>/dev/null | grep -E "JNI_OnLoad|acedef_install" || true
+          TOOL="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          ls "$TOOL/aarch64-linux-android26-clang" || exit 1
+          "$TOOL/aarch64-linux-android26-clang" -shared -fPIC -O2 \
+            -o acedef/out/libacedef.so acedef/jni/acedef.c -llog -ldl 2>acedef/err.log
+          echo "cc exit=$?"
+          cat acedef/err.log
+          ls -l acedef/out/
+          "$TOOL/llvm-readelf" -s acedef/out/libacedef.so | grep -E "JNI_OnLoad|acedef_install" || true
 
       - name: publish
         if: always()
@@ -178,6 +159,7 @@ jobs:
             ls -l "$NAME"
             gh release upload builds "$NAME" -R "$GITHUB_REPOSITORY" --clobber
           fi
-          if [ -f acedef/err.log ]; then
-            gh release upload builds acedef/err.log -R "$GITHUB_REPOSITORY" --clobber
+          if [ -s acedef/err.log ]; then
+            cp acedef/err.log "acedef-err-$(date -u +%m%d-%H%M).log"
+            gh release upload builds acedef-err-*.log -R "$GITHUB_REPOSITORY" --clobber
           fi
