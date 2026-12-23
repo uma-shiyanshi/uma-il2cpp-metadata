@@ -1,4 +1,4 @@
-run: 42948766933  2026-11-11T02:51:45Z
+run: 51269229154  2026-12-23T06:48:01Z
 --- 末尾 60 行 ---
 
 For more information refer to the compatibility table:
@@ -30,12 +30,12 @@ to this project's gradle.properties.
 > Task :app:desugarDebugFileDependencies
 > Task :app:processDebugJavaRes NO-SOURCE
 > Task :app:checkDebugDuplicateClasses
-> Task :app:mergeDebugJniLibFolders
 > Task :app:processDebugManifestForPackage
 > Task :app:mergeDebugJavaResource
+> Task :app:mergeDebugJniLibFolders
 > Task :app:mergeDebugNativeLibs NO-SOURCE
-> Task :app:stripDebugDebugSymbols NO-SOURCE
 > Task :app:mergeExtDexDebug
+> Task :app:stripDebugDebugSymbols NO-SOURCE
 > Task :app:mergeLibDexDebug
 > Task :app:processDebugResources
 > Task :app:validateSigningDebug
@@ -53,10 +53,10 @@ Note: Recompile with -Xlint:deprecation for details.
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
 
-BUILD SUCCESSFUL in 33s
+BUILD SUCCESSFUL in 34s
 32 actionable tasks: 32 executed
 gradle exit=0
 APK=proj/app/build/outputs/apk/debug/app-debug.apk
 输出: 9101 B
-sha256: 0bec19839ff68415aa98a20652144211740a7b871db3c70f81fbc0f48ee10035
+sha256: 064c9b085f302569c3be25a849d251a3b64595c7206d20c6c839e76204d2f0b1
 发布: 完成
