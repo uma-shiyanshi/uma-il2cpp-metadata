@@ -50,6 +50,7 @@ jobs:
           #include <stdint.h>
           #include <unistd.h>
           #include <dlfcn.h>
+          #include <link.h>
           #include <sys/mman.h>
           #include <android/log.h>
 
