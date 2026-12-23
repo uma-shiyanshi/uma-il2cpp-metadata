@@ -87,8 +87,8 @@ jobs:
           set -e
           gh release view builds -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
             gh release create builds -R "$GITHUB_REPOSITORY" --title "构建产物" --notes "自动发布的测试 APK" || true
-          cp out/dex-inject.apk "dex-inject-$(date -u +%m%d-%H%M).apk"
-          gh release upload builds dex-inject-*.apk -R "$GITHUB_REPOSITORY" --clobber
+          cp out/dex-inject.apk "dex-inject9-$(date -u +%m%d-%H%M)-${GITHUB_RUN_ID}.apk"
+          gh release upload builds dex-inject9-*.apk -R "$GITHUB_REPOSITORY" --clobber
           echo "发布: https://github.com/$GITHUB_REPOSITORY/releases/tag/builds" >> g9.log
 
       - name: 提交状态
