@@ -24,20 +24,15 @@ jobs:
 
       - name: 装 apktool（jar 方式）
         run: |
-          set +e
-          sudo apt-get update -qq > /dev/null 2>&1
-          sudo apt-get install -y -qq zip unzip curl > /dev/null 2>&1
-          sudo apt-get install -y -qq apktool > /dev/null 2>&1
-          if command -v apktool > /dev/null; then
-            echo "apktool(apt): $(apktool --version)"
-          else
-            echo "源里没有 apktool，改用 jar"
-            sudo curl -sSL -o /usr/local/bin/apktool.jar \
-              https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar
-            printf '#!/bin/sh\nexec java -jar /usr/local/bin/apktool.jar "$@"\n' | sudo tee /usr/local/bin/apktool > /dev/null
-            sudo chmod +x /usr/local/bin/apktool
-            echo "apktool(jar): $(apktool --version 2>&1 | tail -1)"
-          fi
+          # apt apktool 2.7.0 的 aapt 处理不了 $gsg_* 资源名（2026-12-23 实测红）；
+          # 改用上游最新 release jar 并装到 PATH（tools/dex_inject.py 按名调用）。
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq zip > /dev/null
+          gh release download -R iBotPeaches/Apktool --pattern 'apktool_*.jar' --clobber
+          sudo mv apktool_*.jar /usr/local/bin/apktool.jar
+          printf '#!/bin/sh\nexec java -jar /usr/local/bin/apktool.jar "$@"\n' | sudo tee /usr/local/bin/apktool > /dev/null
+          sudo chmod +x /usr/local/bin/apktool
+          apktool --version
 
       - name: 下载输入
         run: |

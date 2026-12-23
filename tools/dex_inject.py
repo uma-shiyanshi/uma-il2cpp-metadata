@@ -56,44 +56,46 @@ public final class Shim {
 def patch_smali(path, log):
     src = open(path, encoding="utf-8").read()
     lines = src.splitlines()
-    idx = None
     for i, ln in enumerate(lines):
-        if ln.startswith(".method") and " onCreate(" in ln + " ":
-            idx = i
-            break
-    if idx is None:
-        for i, ln in enumerate(lines):
-            if ln.startswith(".method"):
-                idx = i
-                break
-    if idx is None:
-        log.append("smali: 没有方法可插")
-        return False
-    # 找到 .locals/.registers 行
-    j = idx + 1
-    while j < len(lines) and not lines[j].strip().startswith((".locals", ".registers")):
-        j += 1
-    if j >= len(lines):
-        log.append("smali: 没找到 .locals")
-        return False
-    ins = "    invoke-static {p0}, Lcom/dsh/Shim;->load(Landroid/content/Context;)V"
-    lines.insert(j + 1, ins)
-    open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
-    log.append("smali: 已插入到 %s 的第 %d 行（方法 %s）" % (path, idx + 1, lines[idx][:60]))
+        if re.search(r'\.method[^\n]* onCreate\(Landroid/os/Bundle;\)V', ln):
+            j = i + 1
+            while j < len(lines) and not lines[j].strip().startswith((".locals", ".registers")):
+                j += 1
+            if j >= len(lines):
+                log.append("smali: onCreate 没找到 .locals")
+                return False
+            ins = "    invoke-static {p0}, Lcom/dsh/Shim;->load(Landroid/content/Context;)V"
+            lines.insert(j + 1, ins)
+            open(path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+            log.append("smali: 已插入 onCreate %s 第 %d 行" % (path, i + 1))
+            return True
+    # 无 onCreate：追加覆写（先 Shim.load 再 super），不得插进构造函数冒充
+    sup = re.search(r'^\.super (L[^;]+;)', src, re.M)
+    sup = sup.group(1) if sup else "Landroid/app/Activity;"
+    method = ("\n.method protected onCreate(Landroid/os/Bundle;)V\n"
+              "    .locals 0\n"
+              "    invoke-static {p0}, Lcom/dsh/Shim;->load(Landroid/content/Context;)V\n"
+              "    invoke-super {p0, p1}, %s->onCreate(Landroid/os/Bundle;)V\n"
+              "    return-void\n.end method\n" % sup)
+    open(path, "a", encoding="utf-8").write(method)
+    log.append("smali: 追加 onCreate 覆写（super=%s）" % sup)
     return True
 
 
 def find_activity(dec, log):
+    """返回 LAUNCHER activity 类名（精确匹配 category.LAUNCHER，避免误选 WXPay 等）。"""
     man = os.path.join(dec, "AndroidManifest.xml")
     t = open(man, encoding="utf-8", errors="replace").read()
-    for m in re.finditer(r'<activity[^>]*android:name="([^"]+)"(.*?)</activity>', t, re.S):
-        name, body = m.group(1), m.group(2)
-        if "android.intent.action.MAIN" in body and "LAUNCHER" in body:
+    acts = re.findall(r'<activity\b[^>]*?android:name="(?!android\.)([^"]+)"[^>]*>(.*?)</activity>', t, re.S)
+    for name, body in acts:
+        if "android.intent.action.MAIN" in body and "android.intent.category.LAUNCHER" in body:
             log.append("activity: " + name)
             return name
-    log.append("activity: 未找到 LAUNCHER（fallback 用第一个 activity）")
-    m = re.search(r'<activity[^>]*android:name="([^"]+)"', t)
-    return m.group(1) if m else None
+    for m in re.finditer(r'<activity-alias\b[^>]*?android:name="([^"]+)"[^>]*?android:targetActivity="([^"]+)"', t):
+        log.append("activity(alias target): " + m.group(2))
+        return m.group(2)
+    log.append("activity: 未找到 LAUNCHER")
+    return None
 
 
 def main():
@@ -102,7 +104,7 @@ def main():
     log = []
 
     dec = "dec"
-    if sh(["apktool", "d", "-f", "-o", dec, apk], log) != 0 and not os.path.isdir(dec):
+    if sh(["apktool", "d", "-f", "-o", dec, apk], log) != 0 or not os.path.isdir(dec):
         print("\n".join(log))
         raise SystemExit("apktool d 失败")
 
@@ -150,12 +152,16 @@ def main():
     os.makedirs("cls", exist_ok=True)
     os.makedirs("dexout", exist_ok=True)
     open("src/com/dsh/Shim.java", "w").write(JAVA_SRC)
-    sh(["javac", "-source", "8", "-target", "8", "-bootclasspath", aj,
-        "-d", "cls", "src/com/dsh/Shim.java"], log)
-    sh([d8, "--lib", aj, "--min-api", "24", "--output", "dexout", "cls/com/dsh/Shim.class"], log)
+    if sh(["javac", "-source", "8", "-target", "8", "-bootclasspath", aj,
+        "-d", "cls", "src/com/dsh/Shim.java"], log) != 0:
+        print("\n".join(log)); raise SystemExit("javac Shim 失败")
+    if sh([d8, "--lib", aj, "--min-api", "24", "--output", "dexout", "cls/com/dsh/Shim.class"], log) != 0:
+        print("\n".join(log)); raise SystemExit("d8 失败")
     if not os.path.isfile("dexout/classes.dex"):
         print("\n".join(log))
         raise SystemExit("d8 没产出 classes.dex")
+    if not os.path.isfile("dexout/classes.dex"):
+        print("\n".join(log)); raise SystemExit("d8 没产出 classes.dex")
     log.append("classes3.dex: %d B" % os.path.getsize("dexout/classes.dex"))
 
     # 打包

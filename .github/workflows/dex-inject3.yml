@@ -23,8 +23,14 @@ jobs:
 
       - name: 依赖
         run: |
+          # apt apktool 2.7.0 的 aapt 处理不了 $gsg_* 资源名（2026-12-23 实测红）；
+          # 改用上游最新 release jar 并装到 PATH（tools/dex_inject.py 按名调用）。
           sudo apt-get update -qq
-          sudo apt-get install -y -qq apktool zip > /dev/null
+          sudo apt-get install -y -qq zip > /dev/null
+          gh release download -R iBotPeaches/Apktool --pattern 'apktool_*.jar' --clobber
+          sudo mv apktool_*.jar /usr/local/bin/apktool.jar
+          printf '#!/bin/sh\nexec java -jar /usr/local/bin/apktool.jar "$@"\n' | sudo tee /usr/local/bin/apktool > /dev/null
+          sudo chmod +x /usr/local/bin/apktool
           apktool --version
 
       - name: 定位并下载输入
@@ -32,22 +38,15 @@ jobs:
           : > g3.log
           echo "READY=false" >> $GITHUB_ENV
           mkdir -p apk-dl dl x
-          echo "--- 所有 release:" >> g3.log
-          gh release list -R "$GITHUB_REPOSITORY" -L 20 >> g3.log 2>&1
-
-          REL_APK=$(gh release list -R "$GITHUB_REPOSITORY" -L 30 --json tagName,assets \
-            -q '.[] | select([.assets[].name] | map(select(startswith("syyjsn") and endswith(".apk"))) | length > 0) | .tagName' | head -1)
-          REL_ZIP=$(gh release list -R "$GITHUB_REPOSITORY" -L 30 --json tagName,assets \
-            -q '.[] | select([.assets[].name] | map(select(startswith("zygisk-hachimi") and endswith(".zip"))) | length > 0) | .tagName' | head -1)
-          echo "带 apk 的 release: ${REL_APK:-<无>}" >> g3.log
-          echo "带 zip 的 release: ${REL_ZIP:-<无>}" >> g3.log
-
-          if [ -n "$REL_APK" ]; then
-            gh release download "$REL_APK" -R "$GITHUB_REPOSITORY" -D apk-dl --pattern 'syyjsn*.apk' --clobber >> g3.log 2>&1 || true
-          fi
-          if [ -n "$REL_ZIP" ]; then
-            gh release download "$REL_ZIP" -R "$GITHUB_REPOSITORY" -D dl --pattern 'zygisk-hachimi*.zip' --clobber >> g3.log 2>&1 || true
-          fi
+          # 遍历 release 钉原版 APK + zygisk 包（试下载失败属预期，缺失检查为门禁）
+          for T in $(gh release list -R "$GITHUB_REPOSITORY" -L 30 | awk -F'\t' '{print $3}'); do
+            if [ -z "$(ls apk-dl/syyjsn*.apk 2>/dev/null | head -1)" ]; then
+              gh release download "$T" -R "$GITHUB_REPOSITORY" -D apk-dl --pattern 'syyjsn*.apk' --clobber >> g3.log 2>&1 || true
+            fi
+            if [ -z "$(ls dl/zygisk-hachimi*.zip 2>/dev/null | head -1)" ]; then
+              gh release download "$T" -R "$GITHUB_REPOSITORY" -D dl --pattern 'zygisk-hachimi*.zip' --clobber >> g3.log 2>&1 || true
+            fi
+          done
 
           APK=$(find apk-dl -name '*.apk' | head -1)
           Z=$(find dl -name '*.zip' | head -1)
