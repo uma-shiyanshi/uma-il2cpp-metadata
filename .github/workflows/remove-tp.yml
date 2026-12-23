@@ -43,22 +43,22 @@ jobs:
         run: |
           set -e
           python3 - "$APK" out/no-tp.apk >> t.log 2>&1 <<'PY'
-import sys, zipfile
-src, dst = sys.argv[1], sys.argv[2]
-removed = []
-with zipfile.ZipFile(src) as zin, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as zout:
-    for it in zin.infolist():
-        name = it.filename
-        if 'libtersafe2.so' in name:
-            removed.append(name)
-            continue
-        data = zin.read(name)
-        ni = zipfile.ZipInfo(name, date_time=it.date_time)
-        ni.compress_type = it.compress_type
-        ni.external_attr = it.external_attr
-        zout.writestr(ni, data)
-print("removed:", removed)
-PY
+          import sys, zipfile
+          src, dst = sys.argv[1], sys.argv[2]
+          removed = []
+          with zipfile.ZipFile(src) as zin, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as zout:
+              for it in zin.infolist():
+                  name = it.filename
+                  if 'libtersafe2.so' in name:
+                      removed.append(name)
+                      continue
+                  data = zin.read(name)
+                  ni = zipfile.ZipInfo(name, date_time=it.date_time)
+                  ni.compress_type = it.compress_type
+                  ni.external_attr = it.external_attr
+                  zout.writestr(ni, data)
+          print("removed:", removed)
+          PY
           ls -l out/ >> t.log 2>&1 || true
           echo "原包 $(stat -c%s "$APK") B → 新包 $(stat -c%s out/no-tp.apk) B" >> t.log
 
