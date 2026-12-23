@@ -1,4 +1,6 @@
 name: il2cppdump-keys2
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # Il2CppDumper（net6 包，用 DOTNET_ROLL_FORWARD 跑在 8.x 上）→ dump.cs → grep 加解密调用点
 on:
@@ -43,10 +45,15 @@ jobs:
       - name: 跑 Il2CppDumper
         run: |
           cd dumper
-          dotnet Il2CppDumper.dll ../dec.so ../global-metadata.dat ../out >> ../keys2.log 2>&1 || true
+          dotnet Il2CppDumper.dll ../dec.so ../global-metadata.dat ../out >> ../keys2.log 2>&1 || echo "::warning::Il2CppDumper 非零退出，以 dump.cs 是否生成为门禁" >> ../keys2.log
           cd ..
           ls -l out 2>&1 | head -20 >> keys2.log || true
           du -sh out 2>&1 >> keys2.log || true
+      - name: dump.cs 门禁
+        run: |
+          if [ ! -s out/dump.cs ]; then echo "::error::Il2CppDumper 未生成 out/dump.cs"; tail -50 keys*.log; exit 1; fi
+          ls -l out/dump.cs
+
       - name: grep 加解密调用点
         run: |
           D=$(ls out/dump.cs 2>/dev/null | head -1)

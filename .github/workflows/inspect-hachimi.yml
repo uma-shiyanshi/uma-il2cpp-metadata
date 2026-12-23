@@ -1,4 +1,6 @@
 name: inspect-hachimi
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 拆开本仓 Release 里的 Hachimi 包，把关键信息写进 hachimi-inspect.txt：
 #   · 压缩包内文件清单
@@ -25,19 +27,24 @@ jobs:
         run: |
           : > inspect.log
           mkdir -p dl
-          gh release download -R "$GITHUB_REPOSITORY" -D dl --pattern '*.zip' --clobber >> inspect.log 2>&1 || true
+          # latest release 无此输入：遍历 release 钉 zygisk-hachimi*.zip（试下载失败属预期，缺失检查为门禁）
+          for T in $(gh release list -R "$GITHUB_REPOSITORY" -L 30 | awk -F'\t' '{print $3}'); do
+            [ -n "$(ls dl/zygisk-hachimi*.zip 2>/dev/null | head -1)" ] && break
+            gh release download "$T" -R "$GITHUB_REPOSITORY" -D dl --pattern 'zygisk-hachimi*.zip' --clobber >> inspect.log 2>&1 || true
+          done
           ls -l dl >> inspect.log
+          if [ -z "$(find dl -name '*.zip' | head -1)" ]; then echo "::error::未下载到任何 zip"; exit 1; fi
           for f in dl/*.zip ; do
             [ -f "$f" ] || continue
             d="dl/$(basename "$f" .zip)"
             mkdir -p "$d"
-            unzip -o -q "$f" -d "$d" 2>/dev/null || true
+            unzip -o -q "$f" -d "$d"
             echo "" >> inspect.log
             echo "==================== $(basename "$f") ====================" >> inspect.log
             echo "--- 文件清单 ---" >> inspect.log
             ( cd "$d" && find . -type f | sort | head -60 ) >> inspect.log 2>&1
             for t in module.prop customize.sh verify.sh uninstall.sh post-fs-data.sh service.sh ; do
-              p=$(find "$d" -name "$t" | head -1 || true)
+              p=$(find "$d" -name "$t" | head -1)
               if [ -n "$p" ]; then
                 echo "" >> inspect.log
                 echo "--- $t ---" >> inspect.log

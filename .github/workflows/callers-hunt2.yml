@@ -1,4 +1,6 @@
 name: callers-hunt2
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # BL/B 都扫 + 自检计数（验证解码器是否正确、直接调用是否存在）
 on:
@@ -31,8 +33,8 @@ jobs:
           rm -rf callers2
           # 0x16378b0 = 反汇编里见过的运行时辅助函数，用来验证扫描器本身
           python3 tools/find_callers2.py dec.so callers2 \
-            0x16378b0,0x27B5618,0x27B56EC,0x1BD2F88,0x1BD2EF8 >> callers2.log 2>&1 || true
-          ls -l callers2 >> callers2.log 2>&1 || true
+            0x16378b0,0x27B5618,0x27B56EC,0x1BD2F88,0x1BD2EF8 >> callers2.log 2>&1 || { tail -50 callers2.log; echo "::error::hunt 工具失败"; exit 1; }
+          ls -l callers2 >> callers2.log 2>&1
       - name: 提交
         if: always()
         run: |

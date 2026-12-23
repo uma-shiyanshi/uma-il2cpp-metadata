@@ -1,4 +1,6 @@
 name: il2cppdump-keys
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 用 Il2CppDumper 产生 dump.cs，grep 加解密调用点，抽 key/IV 字面量
 on:
@@ -39,8 +41,8 @@ jobs:
           url=$(python3 -c "import json;d=json.load(open('rel.json'));a=[x for x in d['assets'] if x['name'].lower().endswith('.zip')];print(a[0]['browser_download_url'] if a else '')")
           echo "dumper = ${url:-<无>}" >> keys.log
           if [ -n "$url" ]; then curl -sSL -o dumper.zip "$url"; fi
-          ls -l dumper.zip >> keys.log 2>&1 || true
-          mkdir -p dumper && cd dumper && unzip -o -q ../dumper.zip 2>/dev/null || true
+          ls -l dumper.zip >> keys.log
+          mkdir -p dumper && cd dumper && unzip -o -q ../dumper.zip
           find . -maxdepth 3 -type f | head -40 >> ../keys.log
       - name: 跑 Il2CppDumper（优先 dotnet dll）
         run: |
@@ -48,15 +50,20 @@ jobs:
           DLL=$(find . -name 'Il2CppDumper.dll' | head -1)
           echo "dll = ${DLL:-<无>}" >> ../keys.log
           if [ -n "$DLL" ]; then
-            dotnet "$DLL" ../dec.so ../global-metadata.dat ../out >> ../keys.log 2>&1 || true
+            dotnet "$DLL" ../dec.so ../global-metadata.dat ../out >> ../keys.log 2>&1 || echo "::warning::Il2CppDumper 非零退出，以 dump.cs 是否生成为门禁" >> ../keys.log
           else
             EXE=$(find . -name 'Il2CppDumper' -type f | head -1)
             echo "exe = ${EXE:-<无>}" >> ../keys.log
-            if [ -n "$EXE" ]; then chmod +x "$EXE"; "$EXE" ../dec.so ../global-metadata.dat ../out >> ../keys.log 2>&1 || true; fi
+            if [ -n "$EXE" ]; then chmod +x "$EXE"; "$EXE" ../dec.so ../global-metadata.dat ../out >> ../keys.log 2>&1 || echo "::warning::Il2CppDumper exe 非零退出，以 dump.cs 是否生成为门禁" >> ../keys.log; fi
           fi
           cd ..
           ls -l out 2>&1 | head -20 >> keys.log || true
           du -sh out 2>&1 >> keys.log || true
+      - name: dump.cs 门禁
+        run: |
+          if [ ! -s out/dump.cs ]; then echo "::error::Il2CppDumper 未生成 out/dump.cs"; tail -50 keys*.log; exit 1; fi
+          ls -l out/dump.cs
+
       - name: grep 加解密调用点
         run: |
           D=$(ls out/dump.cs 2>/dev/null | head -1)

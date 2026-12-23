@@ -1,4 +1,6 @@
 name: crypto-hunt
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 用已解密的 libil2cpp 反汇编加解密方法，抽 key/IV（目标名单见 dump/crypto_targets.tsv）
 on:
@@ -36,8 +38,8 @@ jobs:
       - name: 反汇编加解密方法
         run: |
           rm -rf crypto-hunt
-          python3 tools/hunt_crypto.py dec.so "$RVA" "$TARGETS" crypto-hunt >> hunt.log 2>&1 || true
-          ls -l crypto-hunt >> hunt.log 2>&1 || true
+          python3 tools/hunt_crypto.py dec.so "$RVA" "$TARGETS" crypto-hunt >> hunt.log 2>&1 || { tail -50 hunt.log; echo "::error::hunt_crypto 失败"; exit 1; }
+          ls -l crypto-hunt >> hunt.log 2>&1
       - name: 提交
         if: always()
         run: |
