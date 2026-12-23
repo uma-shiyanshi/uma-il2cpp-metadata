@@ -42,6 +42,7 @@ jobs:
         if: env.READY == 'true'
         run: |
           set -e
+          mkdir -p out
           python3 - "$APK" out/no-tp.apk >> t.log 2>&1 <<'PY'
           import sys, zipfile
           src, dst = sys.argv[1], sys.argv[2]
