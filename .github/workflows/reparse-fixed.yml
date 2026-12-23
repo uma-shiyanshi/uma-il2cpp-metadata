@@ -37,7 +37,7 @@ jobs:
         run: |
           set -e
           mkdir -p rep
-          python3 tools/parse_metadata_fixed.py "$MD" rep > rp.out 2>&1 || echo "(解析异常，见 rp.out)" >> rp.log
+          python3 tools/parse_metadata_fixed.py "$MD" rep > rp.out 2>&1
           tail -c 12000 rp.out >> rp.log
           echo "--- 输出文件 ---" >> rp.log
           ls -l rep/ >> rp.log 2>&1 || true
@@ -59,16 +59,16 @@ jobs:
               [ -f "$f" ] && echo "$(basename $f) = $(wc -l < $f)"
             done
             echo "--- 字段归属完整性 ---"
-            python3 - <<'PY' >> rp.log 2>&1 || true
-import json, os
-p = "rep/summary.json"
-if os.path.exists(p):
-    d = json.load(open(p))
-    print(json.dumps(d, ensure_ascii=False, indent=2)[:2000])
-else:
-    print("no summary.json")
-PY
           } >> rp.log
+          python3 - <<'PY' >> rp.log 2>&1
+          import json, os
+          p = "rep/summary.json"
+          if os.path.exists(p):
+              d = json.load(open(p))
+              print(json.dumps(d, ensure_ascii=False, indent=2)[:2000])
+          else:
+              print("no summary.json")
+          PY
 
       - name: 覆盖旧字段表并提交
         run: |
