@@ -24,10 +24,13 @@ jobs:
       - name: 收集最近运行里的 apk
         run: |
           mkdir -p dl
-          # 最近 30 次运行，逐个尝试下载 artifact
-          for RUN in $(gh run list -R "$GITHUB_REPOSITORY" -L 30 --json databaseId -q '.[].databaseId'); do
-            gh run download "$RUN" -R "$GITHUB_REPOSITORY" -D "dl/$RUN" 2>/dev/null || true
+          # 最近 100 次运行逐个试下载（无 artifact 的 run 失败属预期），
+          # 收集到 6 个 apk 即停；零 apk 由下方检查红（不再假绿）。
+          for RUN in $(gh run list -R "$GITHUB_REPOSITORY" -L 100 --json databaseId -q '.[].databaseId'); do
+            [ "$(find dl -name '*.apk' | wc -l)" -ge 6 ] && break
+            gh run download "$RUN" -R "$GITHUB_REPOSITORY" -D "dl/$RUN" 2>>dl-errors.log || true
           done
+          echo "--- 试下载失败记录（尾部）:"; tail -5 dl-errors.log 2>/dev/null || true
           echo "--- 找到的 apk："
           find dl -name '*.apk' -exec ls -l {} \; | head -40
           # 只保留体积最大的那个（去重，按内容 sha 去重）
