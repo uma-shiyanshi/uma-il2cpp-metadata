@@ -30,8 +30,22 @@ def main():
             return
         if in_oncreate and line.startswith(".end method"):
             break
-    print("ERROR: onCreate(Bundle) with .locals/.registers not found in", path)
-    sys.exit(1)
+    # No onCreate override: synthesize one that loads Shim then calls super.
+    m = re.search(r"^\.super\s+(L[^;]+;)", text, re.M)
+    if not m:
+        print("ERROR: no .super found in", path)
+        sys.exit(1)
+    super_cls = m.group(1)
+    method = (
+        "\n.method protected onCreate(Landroid/os/Bundle;)V\n"
+        "    .locals 0\n"
+        + CALL + "\n"
+        "    invoke-super {p0, p1}, " + super_cls + "->onCreate(Landroid/os/Bundle;)V\n"
+        "    return-void\n"
+        ".end method\n"
+    )
+    open(path, "w", encoding="utf-8").write(text.rstrip("\n") + "\n" + method)
+    print("synthesized onCreate with Shim.load:", path)
 
 
 if __name__ == "__main__":
