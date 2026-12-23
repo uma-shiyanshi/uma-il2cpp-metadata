@@ -1,0 +1,76 @@
+metadata = metadata-20261110/global-metadata.fixed.dat
+total 105664
+-rw-r--r-- 1 runner runner     2880 Dec 23 05:11 decrypted-report.md
+drwxr-xr-x 2 runner runner     4096 Dec 23 05:11 dump
+drwxr-xr-x 2 runner runner     4096 Dec 23 05:11 dump-fixed
+-rw-r--r-- 1 runner runner      351 Dec 23 05:11 dump_check.txt
+-rwxr-xr-x 1 runner runner 32248932 Dec 23 05:11 global-metadata.fixed.dat
+-rw-r--r-- 1 runner runner 37246432 Dec 23 05:11 libil2cpp.dec.so.gz
+-rw-r--r-- 1 runner runner       78 Dec 23 05:11 libil2cpp.sha256
+-rwxr-xr-x 1 runner runner 38612513 Dec 23 05:11 libil2cpp.so.gz
+-rw-r--r-- 1 runner runner     1049 Dec 23 05:11 rva_verify.txt
+-rw-r--r-- 1 runner runner     2765 Dec 23 05:11 so_check.txt
+-rw-r--r-- 1 runner runner     2645 Dec 23 05:11 so_hook_更正.md
+-rw-r--r-- 1 runner runner    22977 Dec 23 05:11 so_modules.txt
+-rw-r--r-- 1 runner runner     5147 Dec 23 05:11 so_payload.txt
+-rw-r--r-- 1 runner runner     4668 Dec 23 05:11 so_registration.txt
+-rw-r--r-- 1 runner runner     1929 Dec 23 05:11 so_rva.txt
+-rw-r--r-- 1 runner runner     6672 Dec 23 05:11 说明.md
+version      = 27
+string mode  = nul
+typeDefinitions = 32080
+fields         = 254055
+methods        = 213983
+images         = 73
+assemblies     = 68
+字段归属校验  = OK (组内 type token 逆序对 4985 个，证明重排必要)
+
+输出目录: rep
+  types.tsv  fields.tsv  methods.tsv  images.tsv  summary.json
+--- 输出文件 ---
+total 20360
+-rw-r--r-- 1 runner runner 11600483 Dec 23 05:11 fields.tsv
+-rw-r--r-- 1 runner runner     3451 Dec 23 05:11 images.tsv
+-rw-r--r-- 1 runner runner  7748024 Dec 23 05:11 methods.tsv
+-rw-r--r-- 1 runner runner      241 Dec 23 05:11 summary.json
+-rw-r--r-- 1 runner runner  1483278 Dec 23 05:11 types.tsv
+--- 行数 ---
+fields.tsv: 254056
+images.tsv: 74
+methods.tsv: 213984
+types.tsv: 32081
+
+=== 解密完整性自检 ===
+--- summary.json ---
+{
+  "version": 27,
+  "string_mode": "nul",
+  "counts": {
+    "typeDefinitions": 32080,
+    "fields": 254055,
+    "methods": 213983,
+    "images": 73,
+    "assemblies": 68
+  },
+  "type_token_reverses": 4985,
+  "field_owner_coverage": 254055
+}
+--- 关键计数（期望: fields=254055 methods=213983 types=32080）---
+fields.tsv = 254056
+methods.tsv = 213984
+types.tsv = 32081
+images.tsv = 74
+--- 字段归属完整性 ---
+{
+  "version": 27,
+  "string_mode": "nul",
+  "counts": {
+    "typeDefinitions": 32080,
+    "fields": 254055,
+    "methods": 213983,
+    "images": 73,
+    "assemblies": 68
+  },
+  "type_token_reverses": 4985,
+  "field_owner_coverage": 254055
+}
