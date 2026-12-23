@@ -1,4 +1,6 @@
 name: inspect-so
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 只做一件事：取本仓 Release 里的 zygisk zip，抽出 lib/arm64-v8a/libhachimi.so，
 # 打印体积 / 架构 / 导出符号（关键看有没有 JNI_OnLoad / zygisk_module_entry），
@@ -24,11 +26,16 @@ jobs:
         run: |
           : > so.log
           mkdir -p dl x
-          gh release download -R "$GITHUB_REPOSITORY" -D dl --pattern '*.zip' --clobber >> so.log 2>&1 || true
+          # latest release 无此输入：遍历 release 钉 zygisk-hachimi*.zip（试下载失败属预期，缺失检查为门禁）
+          for T in $(gh release list -R "$GITHUB_REPOSITORY" -L 30 | awk -F'\t' '{print $3}'); do
+            [ -n "$(ls dl/zygisk-hachimi*.zip 2>/dev/null | head -1)" ] && break
+            gh release download "$T" -R "$GITHUB_REPOSITORY" -D dl --pattern 'zygisk-hachimi*.zip' --clobber >> so.log 2>&1 || true
+          done
           Z=$(find dl -name '*.zip' | head -1)
           echo "zip: $Z ($(stat -c%s "$Z") B)" >> so.log
-          unzip -o -q "$Z" 'lib/*' -d x 2>/dev/null || true
+          unzip -o -q "$Z" 'lib/*' -d x
           find x -name '*.so' -exec ls -l {} \; >> so.log
+          if [ -z "$(find x -name '*.so' | head -1)" ]; then echo "::error::zip 里没有 .so"; exit 1; fi
 
       - name: 分析 arm64
         run: |
@@ -53,7 +60,7 @@ jobs:
           echo "" >> so.log
           echo "--- 与上游 JP proxy 对比：体积 ---" >> so.log
           mkdir -p jp
-          gh release download -R Hachimi-Hachimi/Hachimi -D jp --pattern 'libmain-arm64-v8a.so' --clobber >> so.log 2>&1 || true
+          gh release download -R Hachimi-Hachimi/Hachimi -D jp --pattern 'libmain-arm64-v8a.so' --clobber >> so.log 2>&1
           ls -l jp/ >> so.log 2>&1 || true
           PJ=$(find jp -name 'libmain-arm64-v8a.so' | head -1)
           if [ -n "$PJ" ]; then

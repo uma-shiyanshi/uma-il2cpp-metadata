@@ -1,5 +1,5 @@
--rw-r--r-- 1 runner runner 129667848 Nov 12 02:46 dec.so
--rwxr-xr-x 1 runner runner  32248932 Nov 12 02:46 global-metadata.dat
+-rw-r--r-- 1 runner runner 129667848 Dec 23 06:46 dec.so
+-rwxr-xr-x 1 runner runner  32248932 Dec 23 06:46 global-metadata.dat
 --- dumper 内容 ---
 total 920
 -rw-r--r-- 1 runner runner   1471 Jul  6  2024 Il2CppDumper.deps.json
@@ -36,9 +36,6 @@ System.OverflowException: Arithmetic operation resulted in an overflow.
    at Il2CppDumper.Elf64.PlusSearch(Int32 methodCount, Int32 typeDefinitionsCount, Int32 imageCount) in C:\projects\il2cppdumper\Il2CppDumper\ExecutableFormats\Elf64.cs:line 97
    at Il2CppDumper.Program.Init(String il2cppPath, String metadataPath, Metadata& metadata, Il2Cpp& il2Cpp) in C:\projects\il2cppdumper\Il2CppDumper\Program.cs:line 210
 ERROR: An error occurred while processing.
-Press any key to exit...
-Unhandled exception. System.InvalidOperationException: Cannot read keys when either application does not have a console or when console input has been redirected. Try Console.Read.
-   at System.ConsolePal.ReadKey(Boolean intercept)
-   at Il2CppDumper.Program.Main(String[] args) in C:\projects\il2cppdumper\Il2CppDumper\Program.cs:line 110
 ls: cannot access 'out': No such file or directory
+PROBE NEGATIVE: 无 dump.cs，grep 未执行
 --- dump.cs = <无> ---

@@ -1,4 +1,6 @@
 name: recon-tprt
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 侦察腾讯反作弊：反汇编 libtprt.so / libtersafe2.so，找校验 libmain 的代码
 on:
@@ -30,17 +32,22 @@ jobs:
         run: |
           : > recon.log
           mkdir -p apk-dl x
-          gh release download -R "$GITHUB_REPOSITORY" -D apk-dl --pattern '*.apk' --clobber >> recon.log 2>&1 || true
-          APK=$(find apk-dl -name '*.apk' | head -1 || true)
-          [ -z "$APK" ] && { echo "跳过：无 APK" >> recon.log; echo "READY=false" >> $GITHUB_ENV; exit 0; }
-          unzip -o -q "$APK" 'lib/arm64-v8a/lib*.so' -d x 2>/dev/null || true
+          # latest release 无此输入：遍历 release 钉 syyjsn*.apk（试下载失败属预期，缺失检查为门禁）
+          for T in $(gh release list -R "$GITHUB_REPOSITORY" -L 30 | awk -F'\t' '{print $3}'); do
+            [ -n "$(ls apk-dl/syyjsn*.apk 2>/dev/null | head -1)" ] && break
+            gh release download "$T" -R "$GITHUB_REPOSITORY" -D apk-dl --pattern 'syyjsn*.apk' --clobber >> recon.log 2>&1 || true
+          done
+          APK=$(find apk-dl -name '*.apk' | head -1)
+          [ -z "$APK" ] && { echo "跳过：无 APK" >> recon.log; echo "READY=false" >> $GITHUB_ENV; echo "::error::缺输入，失败如实红（B类整改）"; exit 1; }
+          unzip -o -q "$APK" 'lib/arm64-v8a/lib*.so' -d x
+          ls x/lib/arm64-v8a/lib*.so > /dev/null
           ls -l x/lib/arm64-v8a/ >> recon.log 2>&1 || true
           echo "READY=true" >> $GITHUB_ENV
 
       - name: 侦察
         if: env.READY == 'true'
         run: |
-          python3 tools/recon_tprt.py x/lib/arm64-v8a > recon.out 2>&1 || echo "(脚本异常，见下方)" >> recon.out
+          python3 tools/recon_tprt.py x/lib/arm64-v8a > recon.out 2>&1 || { tail -50 recon.out; echo "::error::工具脚本失败: tools/recon_tprt.py"; exit 1; }
           head -c 60000 recon.out >> recon.log
           echo "" >> recon.log
           echo "（完整输出见 recon-tprt.txt）" >> recon.log

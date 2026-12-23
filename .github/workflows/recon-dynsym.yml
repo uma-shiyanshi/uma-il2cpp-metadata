@@ -1,4 +1,6 @@
 name: recon-dynsym
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 列出 APK 里所有 arm64 so 的：导出符号（FUNC）、依赖库（NEEDED）、体积
 # 目的：评估「用假 so 顶替 libtersafe2.so」的可行性（要 stub 哪些函数、谁依赖它）
@@ -23,10 +25,15 @@ jobs:
         run: |
           : > r3.log
           mkdir -p apk-dl x
-          gh release download -R "$GITHUB_REPOSITORY" -D apk-dl --pattern '*.apk' --clobber >> r3.log 2>&1 || true
-          APK=$(find apk-dl -name '*.apk' | head -1 || true)
-          [ -z "$APK" ] && { echo "跳过：无 APK" >> r3.log; echo "READY=false" >> $GITHUB_ENV; exit 0; }
-          unzip -o -q "$APK" 'lib/arm64-v8a/*' -d x 2>/dev/null || true
+          # latest release 无此输入：遍历 release 钉 syyjsn*.apk（试下载失败属预期，缺失检查为门禁）
+          for T in $(gh release list -R "$GITHUB_REPOSITORY" -L 30 | awk -F'\t' '{print $3}'); do
+            [ -n "$(ls apk-dl/syyjsn*.apk 2>/dev/null | head -1)" ] && break
+            gh release download "$T" -R "$GITHUB_REPOSITORY" -D apk-dl --pattern 'syyjsn*.apk' --clobber >> r3.log 2>&1 || true
+          done
+          APK=$(find apk-dl -name '*.apk' | head -1)
+          [ -z "$APK" ] && { echo "跳过：无 APK" >> r3.log; echo "READY=false" >> $GITHUB_ENV; echo "::error::缺输入，失败如实红（B类整改）"; exit 1; }
+          unzip -o -q "$APK" 'lib/arm64-v8a/*' -d x
+          ls x/lib/arm64-v8a/*.so > /dev/null
           echo "READY=true" >> $GITHUB_ENV
 
       - name: 导出符号 + 依赖

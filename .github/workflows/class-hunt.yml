@@ -1,4 +1,6 @@
 name: class-hunt
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 按 idx 找所属类，反汇编该类全部方法（key/IV 常在同类封装方法/静态构造里）
 on:
@@ -40,8 +42,8 @@ jobs:
         run: |
           rm -rf classhunt
           python3 tools/find_class.py dec.so "$RVA" "$METH" "$TYPES" classhunt \
-            26002,23341,24024 >> class.log 2>&1 || true
-          ls -l classhunt >> class.log 2>&1 || true
+            26002,23341,24024 >> class.log 2>&1 || { tail -50 class.log; echo "::error::find_class 失败"; exit 1; }
+          ls -l classhunt >> class.log 2>&1
       - name: 提交
         if: always()
         run: |

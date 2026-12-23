@@ -1,4 +1,6 @@
 name: reparse-fixed2
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 重跑修复版解析器（无内嵌 heredoc，避免 YAML 坑）
 on:
@@ -25,14 +27,15 @@ jobs:
           MD=$(ls metadata-*/global-metadata.fixed.dat 2>/dev/null | head -1)
           echo "metadata = ${MD:-<无>}" >> rp2.log
           ls -l metadata-*/ >> rp2.log 2>&1 || true
-          [ -z "$MD" ] && { echo "跳过：找不到 metadata" >> rp2.log; exit 0; }
+          [ -z "$MD" ] && { echo "跳过：找不到 metadata" >> rp2.log; echo "::error::缺输入，失败如实红（B类整改）"; exit 1; }
           mkdir -p rep
-          python3 tools/parse_metadata_fixed.py "$MD" rep > rp2.out 2>&1 || true
+          python3 tools/parse_metadata_fixed.py "$MD" rep > rp2.out 2>&1 || { tail -50 rp2.out; echo "::error::工具脚本失败: tools/parse_metadata_fixed.py"; exit 1; }
           tail -c 8000 rp2.out >> rp2.log
           echo "--- 行数（期望 fields=254055 methods=213983 types=32080）---" >> rp2.log
           for f in rep/*.tsv ; do [ -f "$f" ] && echo "$(basename $f) = $(wc -l < $f)" >> rp2.log ; done
           echo "--- summary.json ---" >> rp2.log
-          head -c 3000 rep/summary.json >> rp2.log 2>/dev/null || echo "(无)" >> rp2.log
+          test -s rep/summary.json || { echo "::error::解析未生成 rep/summary.json"; tail -50 rp2.out; exit 1; }
+          head -c 3000 rep/summary.json >> rp2.log
           echo "MD=$MD" >> $GITHUB_ENV
       - name: 提交
         run: |

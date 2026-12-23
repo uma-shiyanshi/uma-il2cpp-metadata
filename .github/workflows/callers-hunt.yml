@@ -1,4 +1,6 @@
 name: callers-hunt
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 扫 BL 指令找 DecryptRJ256/DecryptAcb 的调用点（key/IV 在调用点传入）
 on:
@@ -31,8 +33,8 @@ jobs:
           rm -rf callers
           # DecryptRJ256: 0x27B5618（入口）/ 0x27B56EC（实体）; DecryptAcb: 0x1BD2F88; Decrypt: 0x1BD2EF8
           python3 tools/find_callers.py dec.so callers \
-            0x27B5618,0x27B56EC,0x1BD2F88,0x1BD2EF8 >> callers.log 2>&1 || true
-          ls -l callers >> callers.log 2>&1 || true
+            0x27B5618,0x27B56EC,0x1BD2F88,0x1BD2EF8 >> callers.log 2>&1 || { tail -50 callers.log; echo "::error::hunt 工具失败"; exit 1; }
+          ls -l callers >> callers.log 2>&1
       - name: 提交
         if: always()
         run: |
