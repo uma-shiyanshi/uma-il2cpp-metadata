@@ -788,6 +788,7 @@ sort: write failed: 'standard output': Broken pipe
     _Unwind_GetLanguageSpecificData
     _Unwind_GetRegionStart
     _Unwind_GetTextRelBase
+sort: write failed: 'standard output': Broken pipe
 ### 导出 FUNC 总数
     1556
 
