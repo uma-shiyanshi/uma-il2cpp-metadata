@@ -1,4 +1,6 @@
 name: axml-probe
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 单变量：只改 AndroidManifest.xml 里的 versionName 2.0.5 → 2.0.9（等长 UTF-16LE 替换）
 #   能进游戏 ⇒ manifest 不在 TP 的校验范围（debuggable 这条思路才有前置条件）
@@ -33,7 +35,7 @@ jobs:
               gh release download "$T" -R "$GITHUB_REPOSITORY" -D apk-dl --pattern 'syyjsn*.apk' --clobber >> x.log 2>&1 || true
           done
           APK=$(ls apk-dl/syyjsn*.apk 2>/dev/null | head -1)
-          [ -z "$APK" ] && { echo "跳过：无 APK" >> x.log; exit 0; }
+          [ -z "$APK" ] && { echo "跳过：无 APK" >> x.log; echo "::error::缺输入，失败如实红（B类整改）"; exit 1; }
           echo "APK=$APK ($(stat -c%s "$APK") B)" >> x.log
           echo "APK=$APK" >> $GITHUB_ENV
           echo "READY=true" >> $GITHUB_ENV
@@ -50,7 +52,7 @@ jobs:
           cp AndroidManifest.xml stage/AndroidManifest.xml
           ( cd stage && zip -q ../out/probe.apk AndroidManifest.xml )
           echo "重打包: $(stat -c%s out/probe.apk) B" >> x.log
-          unzip -t out/probe.apk > t.log 2>&1 || true
+          unzip -t out/probe.apk > t.log 2>&1 || { cat t.log; echo "::error::unzip -t 校验失败"; exit 1; }
           tail -1 t.log >> x.log
 
       - name: 对齐 + 签名

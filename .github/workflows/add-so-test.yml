@@ -1,4 +1,6 @@
 name: add-so-test
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # v7：只往 APK 里**新增**一个 so（不改动任何已有文件）
 #   · 若能正常登录玩 → TP 只核对已有文件 → 后续可用 wrap.sh / dex 注入（不碰已有文件）
@@ -25,9 +27,13 @@ jobs:
           : > a1.log
           echo "READY=false" >> $GITHUB_ENV
           mkdir -p apk-dl
-          gh release download -R "$GITHUB_REPOSITORY" -D apk-dl --pattern '*.apk' --clobber >> a1.log 2>&1 || true
-          APK=$(find apk-dl -name '*.apk' | head -1 || true)
-          [ -z "$APK" ] && { echo "跳过：无 APK" >> a1.log; exit 0; }
+          # latest release 无此输入：遍历 release 钉 syyjsn*.apk（试下载失败属预期，缺失检查为门禁）
+          for T in $(gh release list -R "$GITHUB_REPOSITORY" -L 30 | awk -F'\t' '{print $3}'); do
+            [ -n "$(ls apk-dl/syyjsn*.apk 2>/dev/null | head -1)" ] && break
+            gh release download "$T" -R "$GITHUB_REPOSITORY" -D apk-dl --pattern 'syyjsn*.apk' --clobber >> a1.log 2>&1 || true
+          done
+          APK=$(find apk-dl -name '*.apk' | head -1)
+          [ -z "$APK" ] && { echo "跳过：无 APK" >> a1.log; echo "::error::缺输入，失败如实红（B类整改）"; exit 1; }
           NDK="${ANDROID_NDK_LATEST_HOME:-$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)}"
           CC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
           printf 'int dsh_probe(void){return 42;}\n' > probe.c
@@ -77,6 +83,7 @@ jobs:
         with:
           name: addso-test-apk
           path: ${{ env.OUT_APK }}
+          if-no-files-found: error
           retention-days: 14
           compression-level: 0
 

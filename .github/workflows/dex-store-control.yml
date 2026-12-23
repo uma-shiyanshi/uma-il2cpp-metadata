@@ -1,4 +1,6 @@
 name: dex-store-control
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 最后一个对照：classes3.dex **内容一个字节都不改**，只是把它从「deflate 压缩」改成
 # 「不压缩存储」（zip -0），走和探针包完全相同的打包链路。
@@ -37,7 +39,7 @@ jobs:
               gh release download "$T" -R "$GITHUB_REPOSITORY" -D apk-dl --pattern 'syyjsn*.apk' --clobber >> s.log 2>&1 || true
           done
           APK=$(ls apk-dl/syyjsn*.apk 2>/dev/null | head -1)
-          [ -z "$APK" ] && { echo "跳过：无 APK" >> s.log; exit 0; }
+          [ -z "$APK" ] && { echo "跳过：无 APK" >> s.log; echo "::error::缺输入，失败如实红（B类整改）"; exit 1; }
           echo "APK=$APK ($(stat -c%s "$APK") B)" >> s.log
           echo "APK=$APK" >> $GITHUB_ENV
           echo "READY=true" >> $GITHUB_ENV
@@ -54,7 +56,7 @@ jobs:
           ( cd stage && zip -q -0 ../out/store.apk classes3.dex )
           unzip -v out/store.apk classes3.dex | grep classes3 >> s.log
           unzip -p out/store.apk classes3.dex > c3b.dex
-          cmp -s c3.dex c3b.dex && echo "内容比对: 完全一致（只有存储方式变了）" >> s.log || echo "!! 内容不一致" >> s.log
+          cmp -s c3.dex c3b.dex && echo "内容比对: 完全一致（只有存储方式变了）" >> s.log || { echo "!! 内容不一致" >> s.log; echo "::error::dex 内容比对不一致"; exit 1; }
           echo "重打包: $(stat -c%s out/store.apk) B" >> s.log
 
       - name: 对齐 + 签名
