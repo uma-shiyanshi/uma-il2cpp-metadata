@@ -72,9 +72,9 @@ jobs:
           AS=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
           "$ZA" -p -f 4 out/no-tp.apk out/aligned.apk
           keytool -genkeypair -v -keystore t.jks -alias t -keyalg RSA -keysize 2048 \
-            -validity 10000 -storepass tpass -keypass tpass \
+            -validity 10000 -storepass tpass1 -keypass tpass1 \
             -dname "CN=NOTP,OU=Uma,O=DSH,L=NA,S=NA,C=JP"
-          "$AS" sign --ks t.jks --ks-pass pass:tpass --key-pass pass:tpass \
+          "$AS" sign --ks t.jks --ks-pass pass:tpass1 --key-pass pass:tpass1 \
             --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
             --out out/no-tp-signed.apk out/aligned.apk
           "$AS" verify out/no-tp-signed.apk && echo "签名: ok" >> t.log
