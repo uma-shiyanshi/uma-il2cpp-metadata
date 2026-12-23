@@ -124,7 +124,7 @@ jobs:
           SM=$(find dec -name "*.smali" -path "*${ACT//.//}.smali" | head -1)
           echo "activity smali = $SM" >> g1.log
           [ -z "$SM" ] && { echo "::error::找不到 activity 的 smali"; exit 1; }
-          python3 tools/inject_call.py "$SM" >> g1.log 2>&1
+          python3 tools/inject_call.py "$SM" >> g1.log 2>&1 || { echo "::error::inject_call failed"; tail -30 g1.log; exit 1; }
           mkdir -p dec/assets/dsh
           cp libhachimi.so dec/assets/dsh/libhachimi.so
           ls -l dec/assets/dsh >> g1.log
