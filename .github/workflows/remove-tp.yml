@@ -91,8 +91,8 @@ jobs:
           set -e
           gh release view builds -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
             gh release create builds -R "$GITHUB_REPOSITORY" --title "构建产物" --notes "测试 APK" || true
-          cp out/no-tp-signed.apk "no-tp-$(date -u +%m%d-%H%M).apk"
-          gh release upload builds no-tp-*.apk -R "$GITHUB_REPOSITORY" --clobber
+          cp out/no-tp-signed.apk "remove-tp-$(date -u +%m%d-%H%M)-${GITHUB_RUN_ID}.apk"
+          for i in 1 2 3; do gh release upload builds remove-tp-*.apk -R "$GITHUB_REPOSITORY" --clobber && break; [ "$i" = 3 ] && { echo "::error::release upload 3 次失败"; exit 1; }; sleep $((i*15)); done
           echo "发布: https://github.com/$GITHUB_REPOSITORY/releases/tag/builds" >> t.log
 
       - name: 提交状态
