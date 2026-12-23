@@ -142,7 +142,7 @@ jobs:
           TOOL="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
           ls "$TOOL/aarch64-linux-android26-clang" || exit 1
           "$TOOL/aarch64-linux-android26-clang" -shared -fPIC -O2 \
-            -o acedef/out/libacedef.so acedef/jni/acedef.c -llog -ldl 2>acedef/err.log
+            -o acedef/out/libacedef.so acedef/jni/acedef.c -llog -ldl 2>acedef/err.log || { echo "::error::clang failed"; cat acedef/err.log; exit 1; }
           echo "cc exit=$?"
           cat acedef/err.log
           ls -l acedef/out/
