@@ -39,7 +39,7 @@ jobs:
         run: head -30 tools/verify_code.py >> aud.log 2>&1
       - name: 跑 verify（3 参）
         run: |
-          python3 tools/verify_code.py dec.so "$META" "$RVA" > aud.out 2>&1 || true
+          python3 tools/verify_code.py dec.so "$META" "$RVA" > aud.out 2>&1
           tail -c 6000 aud.out >> aud.log
           P=$(ls metadata-*/dump*/code_xor97_pages.txt metadata-*/code_xor97_pages.txt 2>/dev/null | head -1)
           echo "--- code_xor97_pages.txt = ${P:-<无>} ---" >> aud.log
