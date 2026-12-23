@@ -3,5 +3,5 @@ no assets match the file pattern
 APK=apk-dl/syyjsn_2.0.5.11220.09221715_20260922_052111_fbd41.apk (251850328 B)
 removed: ['lib/arm64-v8a/libtersafe2.so', 'lib/armeabi-v7a/libtersafe2.so']
 total 244472
--rw-r--r-- 1 runner runner 250335336 Dec 23 05:00 no-tp.apk
+-rw-r--r-- 1 runner runner 250335336 Dec 23 05:02 no-tp.apk
 原包 251850328 B → 新包 250335336 B
