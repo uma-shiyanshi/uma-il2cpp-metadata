@@ -36,12 +36,12 @@ jobs:
           p = pathlib.Path('hz/src/android/main.rs')
           s = p.read_text(encoding='utf-8')
           old = """    if !Hachimi::init() {
-        return orig_fn(vm, reserved);
-    }"""
+                  return orig_fn(vm, reserved);
+              }"""
           new = """    if !Hachimi::init() {
-        // reentry guard: no orig_fn here, avoids JNI_OnLoad recursion holding the linker lock (ANR)
-        return 65542;
-    }"""
+                  // reentry guard: no orig_fn here, avoids JNI_OnLoad recursion holding the linker lock (ANR)
+                  return 65542;
+              }"""
           if old not in s:
               print("PATTERN NOT FOUND"); sys.exit(1)
           s = s.replace(old, new, 1)

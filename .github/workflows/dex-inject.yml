@@ -24,9 +24,13 @@ jobs:
 
       - name: 依赖
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq apktool > /dev/null
-          apktool --version || true
+          # apt apktool 2.7.0 的 aapt 处理不了 $gsg_* 资源名（2026-12-23 实测红）；
+          # 改用上游最新 release jar。
+          gh release download -R iBotPeaches/Apktool --pattern 'apktool_*.jar' --clobber
+          mv apktool_*.jar apktool.jar
+          printf '#!/bin/sh\nexec java -jar "$(dirname "$0")/apktool.jar" "$@"\n' > apktool
+          chmod +x apktool
+          ./apktool --version
           java -version 2>&1 | head -2
 
       - name: 取 APK 与 Hachimi so
@@ -34,13 +38,20 @@ jobs:
           : > g1.log
           echo "READY=false" >> $GITHUB_ENV
           mkdir -p apk-dl dl x
-          gh release download -R "$GITHUB_REPOSITORY" -D apk-dl --pattern '*.apk' --clobber >> g1.log 2>&1 || true
-          APK=$(find apk-dl -name '*.apk' | head -1 || true)
-          gh release download -R "$GITHUB_REPOSITORY" -D dl --pattern '*.zip' --clobber >> g1.log 2>&1 || true
-          Z=$(find dl -name '*.zip' | head -1 || true)
-          [ -n "$Z" ] && unzip -o -q "$Z" 'lib/*' -d x 2>/dev/null || true
-          SO=$(find x -path '*arm64-v8a*' -name 'libhachimi.so' | head -1 || true)
-          if [ -z "$APK" ] || [ -z "$SO" ]; then echo "跳过：缺 APK 或 libhachimi.so" >> g1.log; exit 0; fi
+          # 输入钉到含原版 APK + zygisk 包的 release；latest(release builds) 里
+          # 没有 libhachimi.so，旧写法必然 READY=false 跳过假绿。缺输入直接红。
+          TAGS=$(gh release list -R "$GITHUB_REPOSITORY" -L 30 | awk -F'\t' '{print $3}')
+          for T in $TAGS ; do
+            [ -z "$(ls apk-dl/syyjsn*.apk 2>/dev/null | head -1)" ] && \
+              gh release download "$T" -R "$GITHUB_REPOSITORY" -D apk-dl --pattern 'syyjsn*.apk' --clobber >> g1.log 2>&1 || true
+            [ -z "$(ls dl/zygisk-hachimi*.zip 2>/dev/null | head -1)" ] && \
+              gh release download "$T" -R "$GITHUB_REPOSITORY" -D dl --pattern 'zygisk-hachimi*.zip' --clobber >> g1.log 2>&1 || true
+          done
+          APK=$(ls apk-dl/syyjsn*.apk 2>/dev/null | head -1)
+          Z=$(ls dl/zygisk-hachimi*.zip 2>/dev/null | head -1)
+          [ -n "$Z" ] && unzip -o -q "$Z" 'lib/*' -d x
+          SO=$(find x -path '*arm64-v8a*' -name 'libhachimi.so' | head -1)
+          if [ -z "$APK" ] || [ -z "$SO" ]; then echo "::error::缺原版 APK 或 libhachimi.so（APK=$APK SO=$SO）"; tail -20 g1.log; exit 1; fi
           cp "$SO" libhachimi.so
           echo "APK=$(stat -c%s "$APK") B" >> g1.log
           echo "so =$(stat -c%s libhachimi.so) B" >> g1.log
@@ -57,30 +68,30 @@ jobs:
           echo "d8=$D8" >> g1.log
           mkdir -p src/com/dsh cls
           cat > src/com/dsh/Shim.java <<'JAVA'
-package com.dsh;
-import android.content.Context;
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-public final class Shim {
-    public static void load(Context ctx) {
-        try {
-            File dir = ctx.getCodeCacheDir();
-            if (dir == null) dir = ctx.getFilesDir();
-            File out = new File(dir, "libhachimi.so");
-            InputStream in = ctx.getAssets().open("dsh/libhachimi.so");
-            FileOutputStream fo = new FileOutputStream(out);
-            byte[] buf = new byte[1 << 16];
-            int n;
-            while ((n = in.read(buf)) > 0) fo.write(buf, 0, n);
-            fo.close(); in.close();
-            System.load(out.getAbsolutePath());
-        } catch (Throwable t) {
-            android.util.Log.e("DSH", "Shim.load failed: " + t, t);
-        }
-    }
-}
-JAVA
+          package com.dsh;
+          import android.content.Context;
+          import java.io.File;
+          import java.io.FileOutputStream;
+          import java.io.InputStream;
+          public final class Shim {
+              public static void load(Context ctx) {
+                  try {
+                      File dir = ctx.getCodeCacheDir();
+                      if (dir == null) dir = ctx.getFilesDir();
+                      File out = new File(dir, "libhachimi.so");
+                      InputStream in = ctx.getAssets().open("dsh/libhachimi.so");
+                      FileOutputStream fo = new FileOutputStream(out);
+                      byte[] buf = new byte[1 << 16];
+                      int n;
+                      while ((n = in.read(buf)) > 0) fo.write(buf, 0, n);
+                      fo.close(); in.close();
+                      System.load(out.getAbsolutePath());
+                  } catch (Throwable t) {
+                      android.util.Log.e("DSH", "Shim.load failed: " + t, t);
+                  }
+              }
+          }
+          JAVA
           javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR" -d cls src/com/dsh/Shim.java 2>&1 | tail -5 >> g1.log
           mkdir -p dexout
           "$D8" --lib "$ANDROID_JAR" --min-api 24 --output dexout cls/com/dsh/Shim.class 2>&1 | tail -5 >> g1.log
@@ -92,36 +103,40 @@ JAVA
         if: env.READY == 'true'
         run: |
           set -e
-          apktool d -f -o dec "$APK" > apktool_d.log 2>&1 || true
+          ./apktool d -f -o dec "$APK" > apktool_d.log 2>&1 || { echo "::error::apktool decode failed"; tail -50 apktool_d.log; exit 1; }
           tail -5 apktool_d.log >> g1.log
           APP=$(python3 - <<'PY'
-import re,sys
-try:
-    t=open('dec/AndroidManifest.xml',encoding='utf-8').read()
-except Exception:
-    print(''); raise SystemExit
-m=re.search(r'<application[^>]*android:name="([^"]+)"',t)
-name=m.group(1) if m else None
-# 找 LAUNCHER activity
-acts=re.findall(r'<activity[^>]*android:name="([^"]+)"(.{0,1200}?)</activity>',t,re.S)
-for a,body in acts:
-    if 'android.intent.action.MAIN' in body and 'LAUNCHER' in body:
-        print((name or '')+'|'+a)
-        raise SystemExit
-print((name or '')+'|')
-PY
-)
+          import xml.etree.ElementTree as ET
+          NS='{http://schemas.android.com/apk/res/android}'
+          root=ET.parse('dec/AndroidManifest.xml').getroot()
+          pkg=root.get('package') or ''
+          app=root.find('application')
+          appname=(app.get(NS+'name') if app is not None else '') or ''
+          for act in root.iter('activity'):
+              name=act.get(NS+'name') or ''
+              for filt in act.findall('intent-filter'):
+                  actions=[a.get(NS+'name') for a in filt.findall('action')]
+                  cats=[c.get(NS+'name') for c in filt.findall('category')]
+                  if 'android.intent.action.MAIN' in actions and 'android.intent.category.LAUNCHER' in cats:
+                      if name.startswith('.'):
+                          name=pkg+name
+                      print(appname+'|'+name)
+                      raise SystemExit
+          print(appname+'|')
+          PY
+          )
           echo "APP|ACT = $APP" >> g1.log
           ACT=$(echo "$APP" | cut -d'|' -f2)
           if [ -z "$ACT" ]; then echo "::error::没找到 LAUNCHER activity"; exit 1; fi
           SM=$(find dec -name "*.smali" -path "*${ACT//.//}.smali" | head -1)
           echo "activity smali = $SM" >> g1.log
           [ -z "$SM" ] && { echo "::error::找不到 activity 的 smali"; exit 1; }
-          python3 tools/inject_call.py "$SM" >> g1.log 2>&1
+          python3 tools/inject_call.py "$SM" >> g1.log 2>&1 || { echo "::error::inject_call failed"; tail -30 g1.log; exit 1; }
           mkdir -p dec/assets/dsh
           cp libhachimi.so dec/assets/dsh/libhachimi.so
           ls -l dec/assets/dsh >> g1.log
-          apktool b dec -o out/base.apk > apktool_b.log 2>&1 || true
+          mkdir -p out
+          ./apktool b dec -o out/base.apk > apktool_b.log 2>&1 || { echo "::error::apktool build failed"; tail -50 apktool_b.log; exit 1; }
           tail -5 apktool_b.log >> g1.log
           ls -l out/base.apk >> g1.log
 
@@ -157,6 +172,7 @@ PY
           path: ${{ env.OUT_APK }}
           retention-days: 14
           compression-level: 0
+          if-no-files-found: error
 
       - name: 提交状态
         if: always()

@@ -43,93 +43,94 @@ jobs:
         run: |
           mkdir -p acedef/jni acedef/out
           cat > acedef/jni/acedef.c <<'SRCEOF'
-#define _GNU_SOURCE
-#include <jni.h>
-#include <stdio.h>
-#include <string.h>
-#include <stdint.h>
-#include <unistd.h>
-#include <dlfcn.h>
-#include <sys/mman.h>
-#include <android/log.h>
+          #define _GNU_SOURCE
+          #include <jni.h>
+          #include <stdio.h>
+          #include <string.h>
+          #include <stdint.h>
+          #include <unistd.h>
+          #include <dlfcn.h>
+          #include <link.h>
+          #include <sys/mman.h>
+          #include <android/log.h>
 
-#define TAG "dshacedef"
-#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
-#define TP_NAME "libtersafe2.so"
+          #define TAG "dshacedef"
+          #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
+          #define TP_NAME "libtersafe2.so"
 
-static const struct { uintptr_t off; const char *name; } TP_SLOTS[] = {
-    { 0x4b3ba8, "kill"   },
-    { 0x4b43d8, "kill"   },
-    { 0x4b3f98, "ptrace" },
-    { 0x4b4af0, "ptrace" },
-    { 0x4b3c30, "exit"   },
-    { 0x4b3e30, "exit"   },
-    { 0x4b3ff0, "abort"  },
-};
+          static const struct { uintptr_t off; const char *name; } TP_SLOTS[] = {
+              { 0x4b3ba8, "kill"   },
+              { 0x4b43d8, "kill"   },
+              { 0x4b3f98, "ptrace" },
+              { 0x4b4af0, "ptrace" },
+              { 0x4b3c30, "exit"   },
+              { 0x4b3e30, "exit"   },
+              { 0x4b3ff0, "abort"  },
+          };
 
-static int  stub_kill(pid_t pid, int sig) { LOGI("kill(%d,%d) 被拦下", (int)pid, sig); return 0; }
-static long stub_ptrace(long req, long pid, void *a, void *d) { LOGI("ptrace(%ld,%ld) 被拦下", req, pid); return 0; }
-static void stub_exit(int code) { LOGI("exit(%d) 被拦下", code); }
-static void stub_abort(void) { LOGI("abort 被拦下"); }
+          static int  stub_kill(pid_t pid, int sig) { LOGI("kill(%d,%d) 被拦下", (int)pid, sig); return 0; }
+          static long stub_ptrace(long req, long pid, void *a, void *d) { LOGI("ptrace(%ld,%ld) 被拦下", req, pid); return 0; }
+          static void stub_exit(int code) { LOGI("exit(%d) 被拦下", code); }
+          static void stub_abort(void) { LOGI("abort 被拦下"); }
 
-static int g_done = 0;
+          static int g_done = 0;
 
-static void write_slot(uintptr_t addr, void *fn, const char *name) {
-    long pg = sysconf(_SC_PAGESIZE);
-    uintptr_t page = addr & ~(uintptr_t)(pg - 1);
-    if (mprotect((void *)page, (size_t)pg, PROT_READ | PROT_WRITE) != 0) {
-        LOGI("mprotect 失败 %s", name);
-        return;
-    }
-    void *old = *(void **)addr;
-    *(void **)addr = fn;
-    mprotect((void *)page, (size_t)pg, PROT_READ);
-    LOGI("桩: %s @%p %p -> %p", name, (void *)addr, old, fn);
-}
+          static void write_slot(uintptr_t addr, void *fn, const char *name) {
+              long pg = sysconf(_SC_PAGESIZE);
+              uintptr_t page = addr & ~(uintptr_t)(pg - 1);
+              if (mprotect((void *)page, (size_t)pg, PROT_READ | PROT_WRITE) != 0) {
+                  LOGI("mprotect 失败 %s", name);
+                  return;
+              }
+              void *old = *(void **)addr;
+              *(void **)addr = fn;
+              mprotect((void *)page, (size_t)pg, PROT_READ);
+              LOGI("桩: %s @%p %p -> %p", name, (void *)addr, old, fn);
+          }
 
-struct find_ctx { const char *want; void *base; int found; };
+          struct find_ctx { const char *want; void *base; int found; };
 
-static int phdr_cb(struct dl_phdr_info *info, size_t sz, void *data) {
-    struct find_ctx *c = (struct find_ctx *)data;
-    if (info->dlpi_name && info->dlpi_name[0] && strstr(info->dlpi_name, c->want)) {
-        c->base = (void *)(uintptr_t)info->dlpi_addr;
-        c->found = 1;
-        LOGI("命中 %s 基址=%p", info->dlpi_name, c->base);
-        return 1;
-    }
-    return 0;
-}
+          static int phdr_cb(struct dl_phdr_info *info, size_t sz, void *data) {
+              struct find_ctx *c = (struct find_ctx *)data;
+              if (info->dlpi_name && info->dlpi_name[0] && strstr(info->dlpi_name, c->want)) {
+                  c->base = (void *)(uintptr_t)info->dlpi_addr;
+                  c->found = 1;
+                  LOGI("命中 %s 基址=%p", info->dlpi_name, c->base);
+                  return 1;
+              }
+              return 0;
+          }
 
-__attribute__((visibility("default")))
-int acedef_install(void) {
-    if (g_done) return 0;
-    struct find_ctx c = { TP_NAME, NULL, 0 };
-    dl_iterate_phdr(phdr_cb, &c);
-    if (!c.found || !c.base) {
-        LOGI("%s 未加载", TP_NAME);
-        return -1;
-    }
-    char *base = (char *)c.base;
-    for (unsigned i = 0; i < sizeof(TP_SLOTS) / sizeof(TP_SLOTS[0]); i++) {
-        uintptr_t addr = (uintptr_t)(base + TP_SLOTS[i].off);
-        void *fn = NULL;
-        if (!strcmp(TP_SLOTS[i].name, "kill"))   fn = (void *)stub_kill;
-        if (!strcmp(TP_SLOTS[i].name, "ptrace")) fn = (void *)stub_ptrace;
-        if (!strcmp(TP_SLOTS[i].name, "exit"))   fn = (void *)stub_exit;
-        if (!strcmp(TP_SLOTS[i].name, "abort"))  fn = (void *)stub_abort;
-        if (fn) write_slot(addr, fn, TP_SLOTS[i].name);
-    }
-    g_done = 1;
-    LOGI("ACE 终止原语全部桩化完成");
-    return 0;
-}
+          __attribute__((visibility("default")))
+          int acedef_install(void) {
+              if (g_done) return 0;
+              struct find_ctx c = { TP_NAME, NULL, 0 };
+              dl_iterate_phdr(phdr_cb, &c);
+              if (!c.found || !c.base) {
+                  LOGI("%s 未加载", TP_NAME);
+                  return -1;
+              }
+              char *base = (char *)c.base;
+              for (unsigned i = 0; i < sizeof(TP_SLOTS) / sizeof(TP_SLOTS[0]); i++) {
+                  uintptr_t addr = (uintptr_t)(base + TP_SLOTS[i].off);
+                  void *fn = NULL;
+                  if (!strcmp(TP_SLOTS[i].name, "kill"))   fn = (void *)stub_kill;
+                  if (!strcmp(TP_SLOTS[i].name, "ptrace")) fn = (void *)stub_ptrace;
+                  if (!strcmp(TP_SLOTS[i].name, "exit"))   fn = (void *)stub_exit;
+                  if (!strcmp(TP_SLOTS[i].name, "abort"))  fn = (void *)stub_abort;
+                  if (fn) write_slot(addr, fn, TP_SLOTS[i].name);
+              }
+              g_done = 1;
+              LOGI("ACE 终止原语全部桩化完成");
+              return 0;
+          }
 
-JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
-    LOGI("libacedef loaded");
-    acedef_install();
-    return JNI_VERSION_1_6;
-}
-SRCEOF
+          JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
+              LOGI("libacedef loaded");
+              acedef_install();
+              return JNI_VERSION_1_6;
+          }
+          SRCEOF
           wc -l acedef/jni/acedef.c
           head -3 acedef/jni/acedef.c
 
@@ -142,7 +143,7 @@ SRCEOF
           TOOL="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
           ls "$TOOL/aarch64-linux-android26-clang" || exit 1
           "$TOOL/aarch64-linux-android26-clang" -shared -fPIC -O2 \
-            -o acedef/out/libacedef.so acedef/jni/acedef.c -llog -ldl 2>acedef/err.log
+            -o acedef/out/libacedef.so acedef/jni/acedef.c -llog -ldl 2>acedef/err.log || { echo "::error::clang failed"; cat acedef/err.log; exit 1; }
           echo "cc exit=$?"
           cat acedef/err.log
           ls -l acedef/out/

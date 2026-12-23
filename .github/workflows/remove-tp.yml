@@ -42,41 +42,42 @@ jobs:
         if: env.READY == 'true'
         run: |
           set -e
+          mkdir -p out
           python3 - "$APK" out/no-tp.apk >> t.log 2>&1 <<'PY'
-import sys, zipfile
-src, dst = sys.argv[1], sys.argv[2]
-removed = []
-with zipfile.ZipFile(src) as zin, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as zout:
-    for it in zin.infolist():
-        name = it.filename
-        if 'libtersafe2.so' in name:
-            removed.append(name)
-            continue
-        data = zin.read(name)
-        ni = zipfile.ZipInfo(name, date_time=it.date_time)
-        ni.compress_type = it.compress_type
-        ni.external_attr = it.external_attr
-        zout.writestr(ni, data)
-print("removed:", removed)
-PY
+          import sys, zipfile
+          src, dst = sys.argv[1], sys.argv[2]
+          removed = []
+          with zipfile.ZipFile(src) as zin, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) as zout:
+              for it in zin.infolist():
+                  name = it.filename
+                  if 'libtersafe2.so' in name:
+                      removed.append(name)
+                      continue
+                  data = zin.read(name)
+                  ni = zipfile.ZipInfo(name, date_time=it.date_time)
+                  ni.compress_type = it.compress_type
+                  ni.external_attr = it.external_attr
+                  zout.writestr(ni, data)
+          print("removed:", removed)
+          PY
           ls -l out/ >> t.log 2>&1 || true
           echo "原包 $(stat -c%s "$APK") B → 新包 $(stat -c%s out/no-tp.apk) B" >> t.log
 
       - name: 对齐 + 签名
         if: env.READY == 'true'
         run: |
-          set -e
+          set -ex
           mkdir -p out
           ZA=$(ls "$ANDROID_HOME"/build-tools/*/zipalign 2>/dev/null | sort -V | tail -1)
           AS=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
           "$ZA" -p -f 4 out/no-tp.apk out/aligned.apk
           keytool -genkeypair -v -keystore t.jks -alias t -keyalg RSA -keysize 2048 \
-            -validity 10000 -storepass tpass -keypass tpass \
-            -dname "CN=NOTP,OU=Uma,O=DSH,L=NA,S=NA,C=JP" > /dev/null 2>&1
-          "$AS" sign --ks t.jks --ks-pass pass:tpass --key-pass pass:tpass \
+            -validity 10000 -storepass tpass1 -keypass tpass1 \
+            -dname "CN=NOTP,OU=Uma,O=DSH,L=NA,S=NA,C=JP"
+          "$AS" sign --ks t.jks --ks-pass pass:tpass1 --key-pass pass:tpass1 \
             --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
             --out out/no-tp-signed.apk out/aligned.apk
-          "$AS" verify out/no-tp-signed.apk > /dev/null && echo "签名: ok" >> t.log
+          "$AS" verify out/no-tp-signed.apk && echo "签名: ok" >> t.log
           {
             echo "输出: $(stat -c%s out/no-tp-signed.apk) B"
             echo "sha256: $(sha256sum out/no-tp-signed.apk | cut -d' ' -f1)"
