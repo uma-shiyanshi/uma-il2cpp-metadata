@@ -24,9 +24,13 @@ jobs:
 
       - name: 依赖
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq apktool > /dev/null
-          apktool --version
+          # apt apktool 2.7.0 的 aapt 处理不了 $gsg_* 资源名（2026-12-23 实测红）；
+          # 改用上游最新 release jar。
+          gh release download -R iBotPeaches/Apktool --pattern 'apktool_*.jar' --clobber
+          mv apktool_*.jar apktool.jar
+          printf '#!/bin/sh\nexec java -jar "$(dirname "$0")/apktool.jar" "$@"\n' > apktool
+          chmod +x apktool
+          ./apktool --version
           java -version 2>&1 | head -2
 
       - name: 取 APK 与 Hachimi so
@@ -99,7 +103,7 @@ jobs:
         if: env.READY == 'true'
         run: |
           set -e
-          apktool d -f -o dec "$APK" > apktool_d.log 2>&1 || { echo "::error::apktool decode failed"; tail -50 apktool_d.log; exit 1; }
+          ./apktool d -f -o dec "$APK" > apktool_d.log 2>&1 || { echo "::error::apktool decode failed"; tail -50 apktool_d.log; exit 1; }
           tail -5 apktool_d.log >> g1.log
           APP=$(python3 - <<'PY'
           import xml.etree.ElementTree as ET
@@ -132,7 +136,7 @@ jobs:
           cp libhachimi.so dec/assets/dsh/libhachimi.so
           ls -l dec/assets/dsh >> g1.log
           mkdir -p out
-          apktool b dec -o out/base.apk > apktool_b.log 2>&1 || { echo "::error::apktool build failed"; tail -50 apktool_b.log; exit 1; }
+          ./apktool b dec -o out/base.apk > apktool_b.log 2>&1 || { echo "::error::apktool build failed"; tail -50 apktool_b.log; exit 1; }
           tail -5 apktool_b.log >> g1.log
           ls -l out/base.apk >> g1.log
 
