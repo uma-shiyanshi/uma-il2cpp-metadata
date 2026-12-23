@@ -1,0 +1,25 @@
+no assets match the file pattern
+no assets match the file pattern
+no assets match the file pattern
+no assets match the file pattern
+APK=251850328 B
+so =15068464 B
+android.jar=/usr/local/lib/android/sdk/platforms/android-38.0-beta1/android.jar
+d8=/usr/local/lib/android/sdk/build-tools/37.0.0/d8
+warning: [options] source value 8 is obsolete and will be removed in a future release
+warning: [options] target value 8 is obsolete and will be removed in a future release
+warning: [options] To suppress warnings about obsolete options, use -Xlint:-options.
+3 warnings
+total 4
+-rw-r--r-- 1 runner runner 1848 Dec 23 05:06 classes.dex
+-rw-r--r-- 1 runner runner 1848 Dec 23 05:06 classes3.dex
+I: Baksmaling classes4.dex...
+I: Copying assets and libs...
+I: Copying unknown files...
+I: Copying original files...
+I: Copying META-INF/services directory
+APP|ACT = com.bili.sdk.App|com.uo.sdk.SplashActivity
+activity smali = dec/smali_classes3/com/uo/sdk/SplashActivity.smali
+synthesized onCreate with Shim.load: dec/smali_classes3/com/uo/sdk/SplashActivity.smali
+total 14716
+-rwxr-xr-x 1 runner runner 15068464 Dec 23 05:06 libhachimi.so
