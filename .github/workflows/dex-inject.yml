@@ -102,20 +102,23 @@ jobs:
           apktool d -f -o dec "$APK" > apktool_d.log 2>&1 || { echo "::error::apktool decode failed"; tail -50 apktool_d.log; exit 1; }
           tail -5 apktool_d.log >> g1.log
           APP=$(python3 - <<'PY'
-          import re,sys
-          try:
-              t=open('dec/AndroidManifest.xml',encoding='utf-8').read()
-          except Exception:
-              print(''); raise SystemExit
-          m=re.search(r'<application[^>]*android:name="([^"]+)"',t)
-          name=m.group(1) if m else None
-          # 找 LAUNCHER activity
-          acts=re.findall(r'<activity[^>]*android:name="([^"]+)"(.{0,1200}?)</activity>',t,re.S)
-          for a,body in acts:
-              if 'android.intent.action.MAIN' in body and 'LAUNCHER' in body:
-                  print((name or '')+'|'+a)
-                  raise SystemExit
-          print((name or '')+'|')
+          import xml.etree.ElementTree as ET
+          NS='{http://schemas.android.com/apk/res/android}'
+          root=ET.parse('dec/AndroidManifest.xml').getroot()
+          pkg=root.get('package') or ''
+          app=root.find('application')
+          appname=(app.get(NS+'name') if app is not None else '') or ''
+          for act in root.iter('activity'):
+              name=act.get(NS+'name') or ''
+              for filt in act.findall('intent-filter'):
+                  actions=[a.get(NS+'name') for a in filt.findall('action')]
+                  cats=[c.get(NS+'name') for c in filt.findall('category')]
+                  if 'android.intent.action.MAIN' in actions and 'android.intent.category.LAUNCHER' in cats:
+                      if name.startswith('.'):
+                          name=pkg+name
+                      print(appname+'|'+name)
+                      raise SystemExit
+          print(appname+'|')
           PY
           )
           echo "APP|ACT = $APP" >> g1.log
