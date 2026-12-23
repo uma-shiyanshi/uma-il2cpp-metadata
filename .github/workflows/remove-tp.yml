@@ -66,7 +66,7 @@ jobs:
       - name: 对齐 + 签名
         if: env.READY == 'true'
         run: |
-          set -e
+          set -ex
           mkdir -p out
           ZA=$(ls "$ANDROID_HOME"/build-tools/*/zipalign 2>/dev/null | sort -V | tail -1)
           AS=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
@@ -77,7 +77,7 @@ jobs:
           "$AS" sign --ks t.jks --ks-pass pass:tpass --key-pass pass:tpass \
             --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
             --out out/no-tp-signed.apk out/aligned.apk
-          "$AS" verify out/no-tp-signed.apk > /dev/null && echo "签名: ok" >> t.log
+          "$AS" verify out/no-tp-signed.apk && echo "签名: ok" >> t.log
           {
             echo "输出: $(stat -c%s out/no-tp-signed.apk) B"
             echo "sha256: $(sha256sum out/no-tp-signed.apk | cut -d' ' -f1)"
