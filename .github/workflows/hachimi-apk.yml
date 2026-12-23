@@ -1,4 +1,6 @@
 name: hachimi-apk
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 无 root 注入，按官方 Manual install：
 #   原版 lib/<abi>/libmain.so → libmain_orig.so（保留）
@@ -33,13 +35,17 @@ jobs:
           : > status.log
           echo "READY=false" >> $GITHUB_ENV
           echo "run: $GITHUB_RUN_ID ($GITHUB_SHA)  $(date -u +%FT%TZ)" >> status.log
-          APK=$(find apk-* -maxdepth 2 -name '*.apk' -type f 2>/dev/null | head -1 || true)
+          APK=$(find apk-* -maxdepth 2 -name '*.apk' -type f 2>/dev/null | head -1)
           if [ -z "$APK" ]; then
             mkdir -p apk-dl
-            gh release download -R "$GITHUB_REPOSITORY" -D apk-dl --pattern '*.apk' --clobber >> status.log 2>&1 || true
-            APK=$(find apk-dl -name '*.apk' 2>/dev/null | head -1 || true)
+            # latest release 无此输入：遍历 release 钉 syyjsn*.apk（试下载失败属预期，缺失检查为门禁）
+            for T in $(gh release list -R "$GITHUB_REPOSITORY" -L 30 | awk -F'\t' '{print $3}'); do
+              [ -n "$(ls apk-dl/syyjsn*.apk 2>/dev/null | head -1)" ] && break
+              gh release download "$T" -R "$GITHUB_REPOSITORY" -D apk-dl --pattern 'syyjsn*.apk' --clobber >> status.log 2>&1 || true
+            done
+            APK=$(find apk-dl -name '*.apk' 2>/dev/null | head -1)
           fi
-          [ -z "$APK" ] && { echo "结果: 跳过（无 APK）" >> status.log; exit 0; }
+          [ -z "$APK" ] && { echo "结果: 跳过（无 APK）" >> status.log; echo "::error::缺输入，失败如实红（B类整改）"; exit 1; }
           echo "APK: $APK ($(stat -c%s "$APK") B)" >> status.log
           echo "APK=$APK" >> $GITHUB_ENV
 
@@ -67,10 +73,10 @@ jobs:
           for t in libs/edge libs/upstream ; do
             if find "$t" -iname 'libmain-arm64-v8a.so' | grep -q . ; then SRC="$t"; break; fi
           done
-          [ -z "$SRC" ] && { echo "结果: 跳过（两处都没有 proxy）" >> status.log; exit 0; }
+          [ -z "$SRC" ] && { echo "结果: 跳过（两处都没有 proxy）" >> status.log; echo "::error::缺输入，失败如实红（B类整改）"; exit 1; }
           echo "选用来源: $SRC" >> status.log
           for a in arm64-v8a armeabi-v7a ; do
-            f=$(find "$SRC" -iname "libmain-${a}.so" | head -1 || true)
+            f=$(find "$SRC" -iname "libmain-${a}.so" | head -1)
             echo "  $a: ${f:-<该来源没有>}" >> status.log
             if [ -n "$f" ]; then echo "P_$(echo $a | tr -d -)=$f" >> $GITHUB_ENV ; fi
           done
@@ -148,6 +154,7 @@ jobs:
         with:
           name: hachimi-patched-apk
           path: ${{ env.OUT_APK }}
+          if-no-files-found: error
           retention-days: 14
           compression-level: 0
 

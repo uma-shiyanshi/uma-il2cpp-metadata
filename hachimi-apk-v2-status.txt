@@ -1,4 +1,8 @@
+no assets match the file pattern
+no assets match the file pattern
 APK: apk-dl/syyjsn_2.0.5.11220.09221715_20260922_052111_fbd41.apk (251850328 B)
+no assets match the file pattern
+no assets match the file pattern
 SO : x/lib/arm64-v8a/libhachimi.so (15068464 B)
 x/lib/arm64-v8a/libhachimi.so: ELF 64-bit LSB shared object, ARM aarch64, version 1 (SYSV), dynamically linked, for Android 24, built by NDK r26b (10909125), stripped
 total 204752
@@ -20,13 +24,13 @@ total 204752
 -rw-r--r-- 1 runner runner    313408 Sep 22 15:17 libfolly_json.so
 -rw-r--r-- 1 runner runner    157872 Sep 22 15:17 libglog.so
 -rw-r--r-- 1 runner runner     30784 Sep 22 15:17 libglog_init.so
--rwxr-xr-x 1 runner runner  15068464 Nov 10 08:58 libhachimi.so
+-rwxr-xr-x 1 runner runner  15068464 Dec 23 06:42 libhachimi.so
 -rw-r--r-- 1 runner runner 129667848 Sep 22 15:17 libil2cpp.so
 -rw-r--r-- 1 runner runner    399864 Sep 22 15:17 libimagepipeline.so
 -rw-r--r-- 1 runner runner   8809472 Sep 22 15:17 libjsc.so
 -rw-r--r-- 1 runner runner    297040 Sep 22 15:17 libjscexecutor.so
 -rw-r--r-- 1 runner runner     47160 Sep 22 15:17 libjsinspector.so
--rwxr-xr-x 1 runner runner  15068464 Nov 10 08:58 libmain.so
+-rwxr-xr-x 1 runner runner  15068464 Dec 23 06:42 libmain.so
 -rw-r--r-- 1 runner runner     10520 Sep 22 15:17 libmain_orig.so
 -rw-r--r-- 1 runner runner    421888 Sep 22 15:17 libmsaoaidauth.so
 -rw-r--r-- 1 runner runner    696320 Sep 22 15:17 libmsaoaidsec.so
@@ -40,5 +44,5 @@ total 204752
 替换后: 281990469 B（原 251850328 B）
 签名: ok
 输出: out/syyjsn_2.0.5.11220.09221715_20260922_052111_fbd41-v2.apk (282021672 B)
-sha256: 05b0431c00ef1e6a72b92b76bb48dcd6238c0923e14a5719fce59d554832f3ba
+sha256: f2c067ff9377757f5d3360d8adb9cf42f3cca12b33f59b8c17570ec91e506a7d
 结果: 成功（libmain.so = 2020 版 libhachimi.so）

@@ -1,4 +1,6 @@
 name: hachimi-apk-v6
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 探测：是否只有 libmain.so 被完整性校验？
 #   libbili.so（51KB，bilibili SDK）末尾加 1 字节，其余一切不动。
@@ -26,9 +28,13 @@ jobs:
           : > v6.log
           echo "READY=false" >> $GITHUB_ENV
           mkdir -p apk-dl
-          gh release download -R "$GITHUB_REPOSITORY" -D apk-dl --pattern '*.apk' --clobber >> v6.log 2>&1 || true
-          APK=$(find apk-dl -name '*.apk' | head -1 || true)
-          [ -z "$APK" ] && { echo "跳过：无 APK" >> v6.log; exit 0; }
+          # latest release 无此输入：遍历 release 钉 syyjsn*.apk（试下载失败属预期，缺失检查为门禁）
+          for T in $(gh release list -R "$GITHUB_REPOSITORY" -L 30 | awk -F'\t' '{print $3}'); do
+            [ -n "$(ls apk-dl/syyjsn*.apk 2>/dev/null | head -1)" ] && break
+            gh release download "$T" -R "$GITHUB_REPOSITORY" -D apk-dl --pattern 'syyjsn*.apk' --clobber >> v6.log 2>&1 || true
+          done
+          APK=$(find apk-dl -name '*.apk' | head -1)
+          [ -z "$APK" ] && { echo "跳过：无 APK" >> v6.log; echo "::error::缺输入，失败如实红（B类整改）"; exit 1; }
           echo "APK: $APK" >> v6.log
           echo "APK=$APK" >> $GITHUB_ENV
           echo "READY=true" >> $GITHUB_ENV
@@ -78,6 +84,7 @@ jobs:
         with:
           name: hachimi-patched-apk-v6
           path: ${{ env.OUT_APK }}
+          if-no-files-found: error
           retention-days: 14
           compression-level: 0
 

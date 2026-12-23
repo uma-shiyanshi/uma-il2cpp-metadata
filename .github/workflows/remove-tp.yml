@@ -1,4 +1,6 @@
 name: remove-tp
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 实验：把 libtersafe2.so（腾讯 TP 的 Java 侧库）从 APK 里删掉，其它不动
 #   目的：验证「杀进程的判定是否就发生在 libtersafe2 里」
@@ -33,7 +35,7 @@ jobs:
               gh release download "$T" -R "$GITHUB_REPOSITORY" -D apk-dl --pattern 'syyjsn*.apk' --clobber >> t.log 2>&1 || true
           done
           APK=$(ls apk-dl/syyjsn*.apk 2>/dev/null | head -1)
-          [ -z "$APK" ] && { echo "跳过：无 APK" >> t.log; exit 0; }
+          [ -z "$APK" ] && { echo "跳过：无 APK" >> t.log; echo "::error::缺输入，失败如实红（B类整改）"; exit 1; }
           echo "APK=$APK ($(stat -c%s "$APK") B)" >> t.log
           echo "APK=$APK" >> $GITHUB_ENV
           echo "READY=true" >> $GITHUB_ENV
@@ -89,8 +91,8 @@ jobs:
           set -e
           gh release view builds -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
             gh release create builds -R "$GITHUB_REPOSITORY" --title "构建产物" --notes "测试 APK" || true
-          cp out/no-tp-signed.apk "no-tp-$(date -u +%m%d-%H%M).apk"
-          gh release upload builds no-tp-*.apk -R "$GITHUB_REPOSITORY" --clobber
+          cp out/no-tp-signed.apk "remove-tp-$(date -u +%m%d-%H%M)-${GITHUB_RUN_ID}.apk"
+          for i in 1 2 3; do gh release upload builds remove-tp-*.apk -R "$GITHUB_REPOSITORY" --clobber && break; [ "$i" = 3 ] && { echo "::error::release upload 3 次失败"; exit 1; }; sleep $((i*15)); done
           echo "发布: https://github.com/$GITHUB_REPOSITORY/releases/tag/builds" >> t.log
 
       - name: 提交状态

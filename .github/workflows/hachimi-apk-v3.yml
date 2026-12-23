@@ -1,4 +1,6 @@
 name: hachimi-apk-v3
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 变体 C：libmain.so = 自编的崩溃钩子 proxy（tools/crashproxy/proxy.c）
 #   · 装 SIGSEGV/SIGABRT 处理器 → 崩溃信息写到公共目录
@@ -28,17 +30,25 @@ jobs:
           echo "READY=false" >> $GITHUB_ENV
           mkdir -p apk-dl dl x
 
-          gh release download -R "$GITHUB_REPOSITORY" -D apk-dl --pattern '*.apk' --clobber >> v3.log 2>&1 || true
-          APK=$(find apk-dl -name '*.apk' | head -1 || true)
-          [ -z "$APK" ] && { echo "跳过：无 APK" >> v3.log; exit 0; }
+          # latest release 无此输入：遍历 release 钉 syyjsn*.apk（试下载失败属预期，缺失检查为门禁）
+          for T in $(gh release list -R "$GITHUB_REPOSITORY" -L 30 | awk -F'\t' '{print $3}'); do
+            [ -n "$(ls apk-dl/syyjsn*.apk 2>/dev/null | head -1)" ] && break
+            gh release download "$T" -R "$GITHUB_REPOSITORY" -D apk-dl --pattern 'syyjsn*.apk' --clobber >> v3.log 2>&1 || true
+          done
+          APK=$(find apk-dl -name '*.apk' | head -1)
+          [ -z "$APK" ] && { echo "跳过：无 APK" >> v3.log; echo "::error::缺输入，失败如实红（B类整改）"; exit 1; }
           echo "APK: $APK ($(stat -c%s "$APK") B)" >> v3.log
 
-          gh release download -R "$GITHUB_REPOSITORY" -D dl --pattern '*.zip' --clobber >> v3.log 2>&1 || true
-          Z=$(find dl -name '*.zip' | head -1 || true)
-          [ -z "$Z" ] && { echo "跳过：无 Hachimi zip" >> v3.log; exit 0; }
-          unzip -o -q "$Z" 'lib/*' -d x 2>/dev/null || true
+          # latest release 无此输入：遍历 release 钉 zygisk-hachimi*.zip（试下载失败属预期，缺失检查为门禁）
+          for T in $(gh release list -R "$GITHUB_REPOSITORY" -L 30 | awk -F'\t' '{print $3}'); do
+            [ -n "$(ls dl/zygisk-hachimi*.zip 2>/dev/null | head -1)" ] && break
+            gh release download "$T" -R "$GITHUB_REPOSITORY" -D dl --pattern 'zygisk-hachimi*.zip' --clobber >> v3.log 2>&1 || true
+          done
+          Z=$(find dl -name '*.zip' | head -1)
+          [ -z "$Z" ] && { echo "跳过：无 Hachimi zip" >> v3.log; echo "::error::缺输入，失败如实红（B类整改）"; exit 1; }
+          unzip -o -q "$Z" 'lib/*' -d x
           SO=$(find x -path '*arm64-v8a*' -name 'libhachimi.so' | head -1)
-          [ -z "$SO" ] && { echo "跳过：无 arm64 libhachimi.so" >> v3.log; exit 0; }
+          [ -z "$SO" ] && { echo "跳过：无 arm64 libhachimi.so" >> v3.log; echo "::error::缺输入，失败如实红（B类整改）"; exit 1; }
           echo "libhachimi: $SO ($(stat -c%s "$SO") B)" >> v3.log
 
           NDK="${ANDROID_NDK_LATEST_HOME:-$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)}"
@@ -101,6 +111,7 @@ jobs:
         with:
           name: hachimi-patched-apk-v3
           path: ${{ env.OUT_APK }}
+          if-no-files-found: error
           retention-days: 14
           compression-level: 0
 
