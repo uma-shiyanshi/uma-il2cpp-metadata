@@ -1,4 +1,4 @@
-run: 51266781988  sha: 9f46580d  2026-12-23T06:33:05Z
+run: 51268015424  sha: dfa8d6f7  2026-12-23T06:40:32Z
 --- p.log 末尾 120 行 ---
 no assets match the file pattern
 no assets match the file pattern
@@ -25,5 +25,5 @@ WARNING: Restricted methods will be blocked in a future release unless native ac
 
 签名: ok
 输出: 257019490 B
-sha256: 142107ced11c24b2274268b7c34a76530afb33a335df99f71bc70ffb8b634fb1
+sha256: afe36adcc93ed6beac2d442532b2690d63eab1098fa5b7bf71995f5e75df98ab
 发布: https://github.com/uma-shiyanshi/uma-il2cpp-metadata/releases/tag/builds
