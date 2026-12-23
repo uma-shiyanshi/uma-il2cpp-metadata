@@ -96,8 +96,8 @@ jobs:
           gh release view builds -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
             gh release create builds -R "$GITHUB_REPOSITORY" --title "构建产物" --notes "自动发布的测试 APK" || true
           STAMP=$(date -u +%m%d-%H%M)
-          cp out/dex-inject.apk "dex-inject-${STAMP}.apk"
-          gh release upload builds "dex-inject-${STAMP}.apk" -R "$GITHUB_REPOSITORY" --clobber
+          cp out/dex-inject.apk "dex-inject6-${STAMP}-${GITHUB_RUN_ID}.apk"
+          gh release upload builds "dex-inject6-${STAMP}-${GITHUB_RUN_ID}.apk" -R "$GITHUB_REPOSITORY" --clobber
           echo "已发布 https://github.com/$GITHUB_REPOSITORY/releases/tag/builds" >> g6.log
 
       - name: artifact

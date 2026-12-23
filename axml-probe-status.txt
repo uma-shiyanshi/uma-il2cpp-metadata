@@ -1,4 +1,4 @@
-run: 42842995033  sha: 2e05968f  2026-11-10T15:19:09Z
+run: 51266781962  sha: 9f46580d  2026-12-23T06:33:28Z
 --- x.log ---
 no assets match the file pattern
 no assets match the file pattern
@@ -24,5 +24,5 @@ WARNING: Restricted methods will be blocked in a future release unless native ac
 
 签名: ok
 输出: 251854434 B
-sha256: fb50f43ffff73134111b556ca5259999f41868ea463e1a2f64d32f454be42ac9
+sha256: 18d177d0298e003be91d5e942eb56ccdb91ac32349e48348ba66f77395838536
 发布: 完成

@@ -1,4 +1,6 @@
 name: dex-inject9
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 路线 G + Shim 落盘日志
 on:
@@ -41,11 +43,11 @@ jobs:
               gh release download "$T" -R "$GITHUB_REPOSITORY" -D dl --pattern 'zygisk-hachimi*.zip' --clobber >> g9.log 2>&1 || true
           done
           APK=$(ls apk-dl/syyjsn*.apk 2>/dev/null | head -1)
-          Z=$(find dl -name 'zygisk-hachimi*.zip' | head -1 || true)
-          [ -n "$Z" ] && unzip -o -q "$Z" 'lib/*' -d x 2>/dev/null || true
-          SO=$(find x -path '*arm64-v8a*' -name 'libhachimi.so' | head -1 || true)
+          Z=$(find dl -name 'zygisk-hachimi*.zip' | head -1)
+          if [ -n "$Z" ]; then unzip -o -q "$Z" 'lib/*' -d x; fi
+          SO=$(find x -path '*arm64-v8a*' -name 'libhachimi.so' | head -1)
           echo "APK=$APK SO=$SO" >> g9.log
-          if [ -z "$APK" ] || [ -z "$SO" ]; then echo "跳过：缺输入" >> g9.log; exit 0; fi
+          if [ -z "$APK" ] || [ -z "$SO" ]; then echo "跳过：缺输入" >> g9.log; echo "::error::缺输入，失败如实红（B类整改）"; exit 1; fi
           echo "APK=$APK" >> $GITHUB_ENV
           echo "SO=$SO" >> $GITHUB_ENV
           echo "READY=true" >> $GITHUB_ENV
@@ -54,7 +56,7 @@ jobs:
         if: env.READY == 'true'
         run: |
           mkdir -p out
-          python3 tools/dex_inject4.py "$APK" "$SO" out > g9.out 2>&1 || true
+          python3 tools/dex_inject4.py "$APK" "$SO" out > g9.out 2>&1 || { tail -50 g9.out; echo "::error::工具脚本失败: tools/dex_inject4.py"; exit 1; }
           tail -c 25000 g9.out >> g9.log
           ls -l out >> g9.log || true
 
@@ -85,8 +87,8 @@ jobs:
           set -e
           gh release view builds -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
             gh release create builds -R "$GITHUB_REPOSITORY" --title "构建产物" --notes "自动发布的测试 APK" || true
-          cp out/dex-inject.apk "dex-inject-$(date -u +%m%d-%H%M).apk"
-          gh release upload builds dex-inject-*.apk -R "$GITHUB_REPOSITORY" --clobber
+          cp out/dex-inject.apk "dex-inject9-$(date -u +%m%d-%H%M)-${GITHUB_RUN_ID}.apk"
+          gh release upload builds dex-inject9-*.apk -R "$GITHUB_REPOSITORY" --clobber
           echo "发布: https://github.com/$GITHUB_REPOSITORY/releases/tag/builds" >> g9.log
 
       - name: 提交状态

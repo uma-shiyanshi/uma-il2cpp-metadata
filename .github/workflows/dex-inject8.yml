@@ -1,4 +1,6 @@
 name: dex-inject8
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 路线 G：dex-only 注入（底包=原始游戏 APK，launcher 用 XML 解析找）
 on:
@@ -43,12 +45,12 @@ jobs:
             fi
           done
           APK=$(ls apk-dl/syyjsn*.apk 2>/dev/null | head -1)
-          Z=$(find dl -name 'zygisk-hachimi*.zip' | head -1 || true)
-          [ -n "$Z" ] && unzip -o -q "$Z" 'lib/*' -d x 2>/dev/null || true
-          SO=$(find x -path '*arm64-v8a*' -name 'libhachimi.so' | head -1 || true)
+          Z=$(find dl -name 'zygisk-hachimi*.zip' | head -1)
+          if [ -n "$Z" ]; then unzip -o -q "$Z" 'lib/*' -d x; fi
+          SO=$(find x -path '*arm64-v8a*' -name 'libhachimi.so' | head -1)
           { echo "APK=$APK ($( [ -n "$APK" ] && stat -c%s "$APK" || echo 0) B)"
             echo "SO=$SO ($( [ -n "$SO" ] && stat -c%s "$SO" || echo 0) B)"; } >> g8.log
-          if [ -z "$APK" ] || [ -z "$SO" ]; then echo "跳过：缺输入" >> g8.log; exit 0; fi
+          if [ -z "$APK" ] || [ -z "$SO" ]; then echo "跳过：缺输入" >> g8.log; echo "::error::缺输入，失败如实红（B类整改）"; exit 1; fi
           echo "APK=$APK" >> $GITHUB_ENV
           echo "SO=$SO" >> $GITHUB_ENV
           echo "READY=true" >> $GITHUB_ENV
@@ -57,7 +59,7 @@ jobs:
         if: env.READY == 'true'
         run: |
           mkdir -p out
-          python3 tools/dex_inject3.py "$APK" "$SO" out > g8.out 2>&1 || true
+          python3 tools/dex_inject3.py "$APK" "$SO" out > g8.out 2>&1 || { tail -50 g8.out; echo "::error::工具脚本失败: tools/dex_inject3.py"; exit 1; }
           tail -c 25000 g8.out >> g8.log
           ls -l out >> g8.log || true
 
@@ -89,8 +91,8 @@ jobs:
           set -e
           gh release view builds -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
             gh release create builds -R "$GITHUB_REPOSITORY" --title "构建产物" --notes "自动发布的测试 APK" || true
-          cp out/dex-inject.apk "dex-inject-$(date -u +%m%d-%H%M).apk"
-          gh release upload builds dex-inject-*.apk -R "$GITHUB_REPOSITORY" --clobber
+          cp out/dex-inject.apk "dex-inject8-$(date -u +%m%d-%H%M)-${GITHUB_RUN_ID}.apk"
+          gh release upload builds dex-inject8-*.apk -R "$GITHUB_REPOSITORY" --clobber
           echo "发布: https://github.com/$GITHUB_REPOSITORY/releases/tag/builds" >> g8.log
 
       - name: artifact
@@ -99,6 +101,7 @@ jobs:
         with:
           name: dex-inject-apk
           path: out/dex-inject.apk
+          if-no-files-found: error
           retention-days: 14
           compression-level: 0
 

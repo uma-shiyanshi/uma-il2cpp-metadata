@@ -1,6 +1,8 @@
+no assets match the file pattern
+no assets match the file pattern
 APK: apk-dl/syyjsn_2.0.5.11220.09221715_20260922_052111_fbd41.apk (251850328 B)
 说明: 此包不含 Hachimi，仅重新签名
 原 APK : 251850328 B
 对照包 : out/syyjsn_2.0.5.11220.09221715_20260922_052111_fbd41-control.apk (251854416 B)
-sha256 : b58ae9e76bc78f165d308dca1cba85047472c36d1df027ee8aa93765e9708263
+sha256 : e10c1245fde8ad2e1803ed4300acd3305639c6c9050edb6fbbef57be731d41c1
 结果   : 成功

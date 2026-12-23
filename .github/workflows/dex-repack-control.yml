@@ -1,4 +1,6 @@
 name: dex-repack-control
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 对照 A：apktool 反编译后「什么都不改」，只把 classes3.dex 重新汇编塞回原包
 #   · 黑屏 → smali 重组这条路不可用
@@ -52,7 +54,7 @@ jobs:
               gh release download "$T" -R "$GITHUB_REPOSITORY" -D apk-dl --pattern 'syyjsn*.apk' --clobber >> c.log 2>&1 || true
           done
           APK=$(ls apk-dl/syyjsn*.apk 2>/dev/null | head -1)
-          [ -z "$APK" ] && { echo "跳过：无 APK" >> c.log; exit 0; }
+          [ -z "$APK" ] && { echo "跳过：无 APK" >> c.log; echo "::error::缺输入，失败如实红（B类整改）"; exit 1; }
           echo "APK=$APK ($(stat -c%s "$APK") B)" >> c.log
           echo "APK=$APK" >> $GITHUB_ENV
           echo "READY=true" >> $GITHUB_ENV
@@ -75,7 +77,7 @@ jobs:
           cp c3.dex stage/classes3.dex
           ( cd stage && zip -q -0 ../out/patched.apk classes3.dex )
           echo "重打包: $(stat -c%s out/patched.apk) B" >> c.log
-          unzip -t out/patched.apk > t.log 2>&1 || true
+          unzip -t out/patched.apk > t.log 2>&1 || { cat t.log; echo "::error::unzip -t 校验失败"; exit 1; }
           tail -2 t.log >> c.log
 
       - name: 对齐 + 签名
@@ -88,7 +90,7 @@ jobs:
           echo "apksigner: $AS" >> c.log
           echo "--- zipalign" >> c.log
           "$ZA" -p -f 4 out/patched.apk out/aligned.apk >> c.log 2>&1
-          "$ZA" -c -p 4 out/aligned.apk >> c.log 2>&1 && echo "zipalign -c: ok" >> c.log || echo "!! zipalign -c 未通过" >> c.log
+          "$ZA" -c -p 4 out/aligned.apk >> c.log 2>&1 && echo "zipalign -c: ok" >> c.log || { echo "!! zipalign -c 未通过" >> c.log; echo "::error::zipalign -c 未通过"; exit 1; }
           keytool -genkeypair -v -keystore c.jks -alias c -keyalg RSA -keysize 2048 \
             -validity 10000 -storepass cpass12 -keypass cpass12 \
             -dname "CN=CTRL,OU=Uma,O=DSH,L=NA,S=NA,C=JP" >> c.log 2>&1

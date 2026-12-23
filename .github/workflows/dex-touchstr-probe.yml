@@ -1,4 +1,6 @@
 name: dex-touchstr-probe
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 探针：把 classes3.dex 里一个「日志字符串」改 1 个字符（长度不变、偏移不动、不走 smali）
 #   · 也黑屏 ⇒ ART 不可能因为日志文本就挂 ⇒ TP 对 dex 字节做了拦截（无 root 注入死路）
@@ -32,7 +34,7 @@ jobs:
               gh release download "$T" -R "$GITHUB_REPOSITORY" -D apk-dl --pattern 'syyjsn*.apk' --clobber >> p.log 2>&1 || true
           done
           APK=$(ls apk-dl/syyjsn*.apk 2>/dev/null | head -1)
-          [ -z "$APK" ] && { echo "跳过：无 APK" >> p.log; exit 0; }
+          [ -z "$APK" ] && { echo "跳过：无 APK" >> p.log; echo "::error::缺输入，失败如实红（B类整改）"; exit 1; }
           echo "APK=$APK ($(stat -c%s "$APK") B)" >> p.log
           echo "APK=$APK" >> $GITHUB_ENV
           echo "READY=true" >> $GITHUB_ENV
@@ -49,7 +51,7 @@ jobs:
           cp c3.dex stage/classes3.dex
           ( cd stage && zip -q -0 ../out/probe.apk classes3.dex )
           echo "重打包: $(stat -c%s out/probe.apk) B" >> p.log
-          unzip -t out/probe.apk > t.log 2>&1 || true
+          unzip -t out/probe.apk > t.log 2>&1 || { cat t.log; echo "::error::unzip -t 校验失败"; exit 1; }
           tail -1 t.log >> p.log
 
       - name: 对齐 + 签名
@@ -59,7 +61,7 @@ jobs:
           ZA=$(ls "$ANDROID_HOME"/build-tools/*/zipalign 2>/dev/null | sort -V | tail -1)
           AS=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
           "$ZA" -p -f 4 out/probe.apk out/aligned.apk >> p.log 2>&1
-          "$ZA" -c -p 4 out/aligned.apk >> p.log 2>&1 && echo "zipalign -c: ok" >> p.log || echo "!! zipalign -c 未通过" >> p.log
+          "$ZA" -c -p 4 out/aligned.apk >> p.log 2>&1 && echo "zipalign -c: ok" >> p.log || { echo "!! zipalign -c 未通过" >> p.log; echo "::error::zipalign -c 未通过"; exit 1; }
           keytool -genkeypair -v -keystore p.jks -alias p -keyalg RSA -keysize 2048 \
             -validity 10000 -storepass probepass -keypass probepass \
             -dname "CN=PROBE,OU=Uma,O=DSH,L=NA,S=NA,C=JP" >> p.log 2>&1

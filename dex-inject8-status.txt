@@ -18,9 +18,9 @@ $ curl -sSL -o smali.jar https://github.com/baksmali/smali/releases/download/v2.
 $ java -jar smali.jar assemble dec/smali_classes3 -o patched.dex
 
 patched classes3.dex: 8207012 B
-$ javac -nowarn -source 8 -target 8 -bootclasspath /usr/local/lib/android/sdk/platforms/android-37.2-beta3/android.jar -d cls src/com/dsh/Shim.java
+$ javac -nowarn -source 8 -target 8 -bootclasspath /usr/local/lib/android/sdk/platforms/android-38.0-beta1/android.jar -d cls src/com/dsh/Shim.java
 
-$ /usr/local/lib/android/sdk/build-tools/37.0.0/d8 --lib /usr/local/lib/android/sdk/platforms/android-37.2-beta3/android.jar --min-api 24 --output dexout cls/com/dsh/Shim.class
+$ /usr/local/lib/android/sdk/build-tools/37.0.0/d8 --lib /usr/local/lib/android/sdk/platforms/android-38.0-beta1/android.jar --min-api 24 --output dexout cls/com/dsh/Shim.class
 
 现有 dex=4，Shim 作为 classes5.dex
 $ zip -q -0 /home/runner/work/uma-il2cpp-metadata/uma-il2cpp-metadata/out/patched.apk classes3.dex classes5.dex assets/dsh/libhachimi.so
@@ -28,9 +28,9 @@ $ zip -q -0 /home/runner/work/uma-il2cpp-metadata/uma-il2cpp-metadata/out/patche
 zip rc=0
 final: out/patched.apk (272114547 B)
 total 265740
--rw-r--r-- 1 runner runner 272114547 Nov 10 11:27 patched.apk
+-rw-r--r-- 1 runner runner 272114547 Dec 23 06:35 patched.apk
 签名: ok
 输出: 272125716 B
-sha256: 8236fedc1a25f5822ab45e986b4edd39b31867dcd2622128a00765eef9144c09
+sha256: 2cd163e3450f4ed1193fbab64df010c43618b99d097e04aca961f4a24bacd070
 结果: 成功
-发布: https://github.com/xf8410/uma-il2cpp-metadata/releases/tag/builds
+发布: https://github.com/uma-shiyanshi/uma-il2cpp-metadata/releases/tag/builds

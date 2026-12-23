@@ -1,11 +1,11 @@
-run: 42837704398  sha: c4d843cd  2026-11-10T14:48:20Z
+run: 51266781834  sha: 9f46580d  2026-12-23T06:32:58Z
 --- s.log ---
 no assets match the file pattern
 no assets match the file pattern
 APK=apk-dl/syyjsn_2.0.5.11220.09221715_20260922_052111_fbd41.apk (251850328 B)
  8174472  Defl:N  3008288  63% 2026-09-22 15:17 f1a8e020  classes3.dex
 取出 classes3.dex: 8174472 B sha256=f3f7fb7f96c15d4e
- 8174472  Stored  8174472   0% 2026-11-10 14:47 f1a8e020  classes3.dex
+ 8174472  Stored  8174472   0% 2026-12-23 06:32 f1a8e020  classes3.dex
 内容比对: 完全一致（只有存储方式变了）
 重打包: 257011367 B
 Generating 2048-bit RSA key pair and self-signed certificate (SHA384withRSA) with a validity of 10,000 days
@@ -23,5 +23,5 @@ WARNING: Restricted methods will be blocked in a future release unless native ac
 
 签名: ok
 输出: 257019490 B
-sha256: f8cc4b2b3ba6d014757da9fd2990a65b6fc9368f564ff3f55ac5965649211a72
+sha256: ef6c94bff71687378d308c6c7775037939e4668e28fff7afd6f348520ec1af84
 发布: 完成

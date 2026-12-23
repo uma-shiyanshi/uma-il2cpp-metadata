@@ -1,4 +1,6 @@
 name: dex-add-control
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 新口子验证：**新增** classes5.dex（不碰任何现有 dex、不碰 lib、不改 manifest）
 #   · 能跑 ⇒ 新增 dex 不被拦 ⇒ 下一步「classes5.dex + 改 manifest 的 application 名」有戏
@@ -32,7 +34,7 @@ jobs:
               gh release download "$T" -R "$GITHUB_REPOSITORY" -D apk-dl --pattern 'syyjsn*.apk' --clobber >> a.log 2>&1 || true
           done
           APK=$(ls apk-dl/syyjsn*.apk 2>/dev/null | head -1)
-          [ -z "$APK" ] && { echo "跳过：无 APK" >> a.log; exit 0; }
+          [ -z "$APK" ] && { echo "跳过：无 APK" >> a.log; echo "::error::缺输入，失败如实红（B类整改）"; exit 1; }
           echo "APK=$APK ($(stat -c%s "$APK") B)" >> a.log
           echo "APK=$APK" >> $GITHUB_ENV
           echo "READY=true" >> $GITHUB_ENV
@@ -66,7 +68,7 @@ jobs:
           ( cd stage && zip -q ../out/add.apk classes5.dex )
           echo "重打包: $(stat -c%s out/add.apk) B" >> a.log
           unzip -l out/add.apk | grep -E "classes[0-9]*\.dex" >> a.log
-          unzip -t out/add.apk > t.log 2>&1 || true
+          unzip -t out/add.apk > t.log 2>&1 || { cat t.log; echo "::error::unzip -t 校验失败"; exit 1; }
           tail -1 t.log >> a.log
 
       - name: 对齐 + 签名
