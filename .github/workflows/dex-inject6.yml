@@ -1,4 +1,6 @@
 name: dex-inject6
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 路线 G（不碰 lib/）：dex 注入 + assets 放 so
 # 修：runner 是 Ubuntu 26.04，源里没有 apktool → 改成直接下 apktool.jar
@@ -42,22 +44,22 @@ jobs:
           : > g6.log
           echo "READY=false" >> $GITHUB_ENV
           mkdir -p apk-dl dl x
-          gh release list -R "$GITHUB_REPOSITORY" -L 30 >> g6.log 2>&1 || true
+          gh release list -R "$GITHUB_REPOSITORY" -L 30 >> g6.log 2>&1
           TAGS=$(gh release list -R "$GITHUB_REPOSITORY" -L 30 | awk -F'\t' '{print $3}')
           for T in $TAGS ; do
             if [ -z "$(find apk-dl -name '*.apk' 2>/dev/null | head -1)" ]; then
-              gh release download "$T" -R "$GITHUB_REPOSITORY" -D apk-dl --pattern '*.apk' --clobber >> g6.log 2>&1 || true
+              gh release download "$T" -R "$GITHUB_REPOSITORY" -D apk-dl --pattern 'syyjsn*.apk' --clobber >> g6.log 2>&1 || true
             fi
             if [ -z "$(find dl -name '*.zip' 2>/dev/null | head -1)" ]; then
-              gh release download "$T" -R "$GITHUB_REPOSITORY" -D dl --pattern '*.zip' --clobber >> g6.log 2>&1 || true
+              gh release download "$T" -R "$GITHUB_REPOSITORY" -D dl --pattern 'zygisk-hachimi*.zip' --clobber >> g6.log 2>&1 || true
             fi
           done
-          APK=$(find apk-dl -name '*.apk' | head -1 || true)
-          Z=$(find dl -name '*.zip' | head -1 || true)
-          [ -n "$Z" ] && unzip -o -q "$Z" 'lib/*' -d x 2>/dev/null || true
-          SO=$(find x -path '*arm64-v8a*' -name 'libhachimi.so' | head -1 || true)
+          APK=$(find apk-dl -name '*.apk' | head -1)
+          Z=$(find dl -name '*.zip' | head -1)
+          if [ -n "$Z" ]; then unzip -o -q "$Z" 'lib/*' -d x; fi
+          SO=$(find x -path '*arm64-v8a*' -name 'libhachimi.so' | head -1)
           { echo "APK=$APK"; echo "ZIP=$Z"; echo "SO=$SO"; } >> g6.log
-          if [ -z "$APK" ] || [ -z "$SO" ]; then echo "跳过：缺输入" >> g6.log; exit 0; fi
+          if [ -z "$APK" ] || [ -z "$SO" ]; then echo "跳过：缺输入" >> g6.log; echo "::error::缺输入，失败如实红（B类整改）"; exit 1; fi
           echo "APK=$APK" >> $GITHUB_ENV
           echo "SO=$SO" >> $GITHUB_ENV
           echo "READY=true" >> $GITHUB_ENV
@@ -66,7 +68,7 @@ jobs:
         if: env.READY == 'true'
         run: |
           mkdir -p out
-          python3 tools/dex_inject.py "$APK" "$SO" out > g6.out 2>&1 || true
+          python3 tools/dex_inject.py "$APK" "$SO" out > g6.out 2>&1 || { tail -50 g6.out; echo "::error::工具脚本失败: tools/dex_inject.py"; exit 1; }
           tail -c 25000 g6.out >> g6.log
           ls -l out >> g6.log || true
 
@@ -109,6 +111,7 @@ jobs:
         with:
           name: dex-inject-apk
           path: out/dex-inject.apk
+          if-no-files-found: error
           retention-days: 14
           compression-level: 0
 
