@@ -1,4 +1,6 @@
 name: blackbox-build
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 晚加载 v16：加载 Hachimi 前先轮询 /proc/self/maps 等 libil2cpp.so 真正加载完，再 System.load
 #            （v15 及以前是 sleep 6s 无条件 load，正好撞上 Unity 主线程 dlopen libunity/libil2cpp，
@@ -41,8 +43,9 @@ jobs:
         run: |
           LOG="$GITHUB_WORKSPACE/b.log"; UP="$GITHUB_WORKSPACE/upstream"
           git clone --depth 1 https://github.com/ALEX5402/NewBlackbox.git "$UP" >> "$LOG" 2>&1
+          # licenses 为 best-effort（已接受时亦可能非零退出，C类合理容错）；装包失败必须红
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >> "$LOG" 2>&1 || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.13846066" "platforms;android-36" >> "$LOG" 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.13846066" "platforms;android-36" >> "$LOG" 2>&1 || { tail -30 "$LOG"; echo "::error::sdkmanager 装包失败"; exit 1; }
       - name: 打补丁
         run: |
           LOG="$GITHUB_WORKSPACE/b.log"
@@ -194,7 +197,7 @@ jobs:
           if [ -n "$APK" ]; then
             gh release view builds -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
               gh release create builds -R "$GITHUB_REPOSITORY" --title "构建产物" --notes "测试 APK" || true
-            cp "$APK" "bb-preload-$(date -u +%m%d-%H%M).apk"
+            cp "$APK" "bb-preload-$(date -u +%m%d-%H%M)-${GITHUB_RUN_ID}.apk"
             gh release upload builds bb-preload-*.apk -R "$GITHUB_REPOSITORY" --clobber >> "$LOG" 2>&1
           fi
           { echo "run: $GITHUB_RUN_ID $(date -u +%FT%TZ)"; tail -n 40 "$LOG"; } > blackbox-build-status.txt

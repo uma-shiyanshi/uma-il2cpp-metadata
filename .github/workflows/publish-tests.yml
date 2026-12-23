@@ -1,4 +1,6 @@
 name: publish-tests
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 把历次构建的 artifact 统一发布到一个 Release 页面，
 # 免得每次都要点进 Actions → run → 滑到底 → artifact。
@@ -35,6 +37,8 @@ jobs:
             [ -f "out/$S.apk" ] || cp "$f" "out/$S.apk"
           done
           ls -l out | head -20
+          # 逐 run 试下载失败属预期（无 artifact 的 run），但零 apk 必须红
+          if [ -z "$(find out -name '*.apk' | head -1)" ]; then echo "::error::未收集到任何 apk"; exit 1; fi
 
       - name: 命名并发布到 Release
         run: |

@@ -1,4 +1,6 @@
 name: webview-test
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # v3：换包名 com.dsh.wvtest3，避开容器里残留的旧签名副本。
 # 同时打「网络状态」「裸 HTTP 请求」「WebView 加载」三类日志：
@@ -169,8 +171,9 @@ jobs:
           cd proj
           curl -sSL -o /tmp/g.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip >> ../w.log 2>&1
           unzip -q /tmp/g.zip -d /tmp >> ../w.log 2>&1
+          # licenses 为 best-effort（已接受时亦可能非零退出，C类合理容错）；装包失败必须红
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >> ../w.log 2>&1 || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" >> ../w.log 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" >> ../w.log 2>&1 || { tail -30 ../w.log; echo "::error::sdkmanager 装包失败"; exit 1; }
           ( /tmp/gradle-8.9/bin/gradle :app:assembleDebug --no-daemon ) >> ../w.log 2>&1
           echo "gradle exit=$?" >> ../w.log
 
@@ -185,7 +188,7 @@ jobs:
             echo "sha256: $(sha256sum "$APK" | cut -d' ' -f1)" >> w.log
             gh release view builds -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
               gh release create builds -R "$GITHUB_REPOSITORY" --title "构建产物" --notes "测试 APK" || true
-            cp "$APK" "wvtest3-$(date -u +%m%d-%H%M).apk"
+            cp "$APK" "wvtest3-$(date -u +%m%d-%H%M)-${GITHUB_RUN_ID}.apk"
             gh release upload builds wvtest3-*.apk -R "$GITHUB_REPOSITORY" --clobber >> w.log 2>&1
             echo "发布: 完成" >> w.log
           fi
