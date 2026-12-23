@@ -99,7 +99,7 @@ jobs:
         if: env.READY == 'true'
         run: |
           set -e
-          apktool d -f -o dec "$APK" > apktool_d.log 2>&1
+          apktool d -f -o dec "$APK" > apktool_d.log 2>&1 || { echo "::error::apktool decode failed"; tail -50 apktool_d.log; exit 1; }
           tail -5 apktool_d.log >> g1.log
           APP=$(python3 - <<'PY'
           import re,sys
@@ -128,7 +128,8 @@ jobs:
           mkdir -p dec/assets/dsh
           cp libhachimi.so dec/assets/dsh/libhachimi.so
           ls -l dec/assets/dsh >> g1.log
-          apktool b dec -o out/base.apk > apktool_b.log 2>&1
+          mkdir -p out
+          apktool b dec -o out/base.apk > apktool_b.log 2>&1 || { echo "::error::apktool build failed"; tail -50 apktool_b.log; exit 1; }
           tail -5 apktool_b.log >> g1.log
           ls -l out/base.apk >> g1.log
 
