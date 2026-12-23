@@ -1,4 +1,4 @@
-run: 51266781768  sha: 9f46580d  2026-12-23T06:33:02Z
+run: 51268015333  sha: dfa8d6f7  2026-12-23T06:40:30Z
 --- a.log ---
 no assets match the file pattern
 no assets match the file pattern
@@ -9,7 +9,7 @@ classes5.dex: 500 B /  d e x \n 0 3 5 \0
   6323700  2026-09-22 15:17   classes2.dex
   8174472  2026-09-22 15:17   classes3.dex
    246292  2026-09-22 15:17   classes4.dex
-      500  2026-12-23 06:32   classes5.dex
+      500  2026-12-23 06:40   classes5.dex
 No errors detected in compressed data of out/add.apk.
 Generating 2048-bit RSA key pair and self-signed certificate (SHA384withRSA) with a validity of 10,000 days
 	for: CN=ADD, OU=Uma, O=DSH, L=NA, ST=NA, C=JP
@@ -26,5 +26,5 @@ WARNING: Restricted methods will be blocked in a future release unless native ac
 
 签名: ok
 输出: 251854492 B
-sha256: 223c9c180e43c0b33a4432567c092124a90a53c160fed13ba38125d9ba0609ab
+sha256: 19b0da5d04447ef9ad287d9d01f461e44361d23c75cb1e2fc219c5b230c031a2
 发布: 完成
