@@ -1,0 +1,59 @@
+构建产物	Latest	builds	2026-11-10T11:25:27Z
+测试包合集 tests-20261110-1103		tests-20261110-1103	2026-11-10T11:04:19Z
+v0.14.0。		v0.14.0。	2026-11-10T07:26:06Z
+tags: builds
+tests-20261110-1103
+v0.14.0。
+no assets match the file pattern
+no assets match the file pattern
+no assets match the file pattern
+no assets match the file pattern
+APK=apk-dl/syyjsn_2.0.5.11220.09221715_20260922_052111_fbd41.apk
+ZIP=dl/zygisk-hachimi2020-v0.14.0-5ea0359-release.zip
+SO=x/lib/arm64-v8a/libhachimi.so
+APK size=251850328
+apk-dl/syyjsn_2.0.5.11220.09221715_20260922_052111_fbd41.apk
+dl/zygisk-hachimi2020-v0.14.0-5ea0359-release.zip
+$ apktool d -f -o dec apk-dl/syyjsn_2.0.5.11220.09221715_20260922_052111_fbd41.apk
+I: Decoding file resources...
+I: Baksmaling classes4.dex...
+I: Generating values XMLs...
+I: Decoding AndroidManifest.xml with resources...
+I: Copying original files...
+I: Copying assets...
+I: Copying lib...
+I: Copying unknown files...
+activity: com.bilibili.umamusu.wxapi.WXPayEntryActivity
+smali: 追加 onCreate 覆写（super=Lcom/gsc/cashier_h5/BaseWXEntryActivity;）
+assets: 已放 dsh/libhachimi.so (15068464 B)
+android.jar: /usr/local/lib/android/sdk/platforms/android-38.0-beta1/android.jar
+d8: /usr/local/lib/android/sdk/build-tools/37.0.0/d8
+$ javac -source 8 -target 8 -bootclasspath /usr/local/lib/android/sdk/platforms/android-38.0-beta1/android.jar -d cls src/com/dsh/Shim.java
+warning: [options] source value 8 is obsolete and will be removed in a future release
+warning: [options] target value 8 is obsolete and will be removed in a future release
+warning: [options] To suppress warnings about obsolete options, use -Xlint:-options.
+3 warnings
+$ /usr/local/lib/android/sdk/build-tools/37.0.0/d8 --lib /usr/local/lib/android/sdk/platforms/android-38.0-beta1/android.jar --min-api 24 --output dexout cls/com/dsh/Shim.class
+
+classes3.dex: 1848 B
+$ apktool b dec -o out/base.apk
+I: Smaling smali_classes3 folder into classes3.dex...
+I: Building resources with aapt2...
+I: Smaling smali_classes4 folder into classes4.dex...
+I: Building apk file...
+I: Importing assets...
+I: Importing lib...
+I: Importing unknown files...
+I: Built apk into: out/base.apk
+$ zip -q -0 /home/runner/work/uma-il2cpp-metadata/uma-il2cpp-metadata/out/with-dex.apk /home/runner/work/uma-il2cpp-metadata/uma-il2cpp-metadata/dexout/classes.dex -j
+
+$ zip -q -0 /home/runner/work/uma-il2cpp-metadata/uma-il2cpp-metadata/out/with-dex.apk classes3.dex
+
+final: out/with-dex.apk (256510172 B)
+total 507624
+-rw-r--r-- 1 runner runner 263293887 Dec 23 06:28 base.apk
+-rw-r--r-- 1 runner runner 256510172 Dec 23 06:28 with-dex.apk
+签名: ok
+输出: out/syyjsn_2.0.5.11220.09221715_20260922_052111_fbd41-dexinject.apk (257187729 B)
+sha256: 4d7e223b6c8e711cce6149ce84c64de363039175a799ed8dfeb0aaf5cc1dfe66
+结果: 成功

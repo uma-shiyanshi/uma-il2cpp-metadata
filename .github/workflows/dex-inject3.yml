@@ -1,4 +1,6 @@
 name: dex-inject3
+# B类假绿整改(2026-12-23)：缺输入/工具/校验失败如实红，不再 READY=false 跳过假绿；
+# 遍历 release 逐个试下载的 || true 仅为试探（该 release 无此资产属预期），最终缺失检查为门禁。
 
 # 路线 G（不碰 lib/）：dex 注入 + assets 放 so
 # 修正：不再依赖「最新 Release」，而是先找出真正带 .apk / .zip 的那个 Release
@@ -21,39 +23,38 @@ jobs:
 
       - name: 依赖
         run: |
+          # apt apktool 2.7.0 的 aapt 处理不了 $gsg_* 资源名（2026-12-23 实测红）；
+          # 改用上游最新 release jar 并装到 PATH（tools/dex_inject.py 按名调用）。
           sudo apt-get update -qq
-          sudo apt-get install -y -qq apktool zip > /dev/null
-          apktool --version || true
+          sudo apt-get install -y -qq zip > /dev/null
+          gh release download -R iBotPeaches/Apktool --pattern 'apktool_*.jar' --clobber
+          sudo mv apktool_*.jar /usr/local/bin/apktool.jar
+          printf '#!/bin/sh\nexec java -jar /usr/local/bin/apktool.jar "$@"\n' | sudo tee /usr/local/bin/apktool > /dev/null
+          sudo chmod +x /usr/local/bin/apktool
+          apktool --version
 
       - name: 定位并下载输入
         run: |
           : > g3.log
           echo "READY=false" >> $GITHUB_ENV
           mkdir -p apk-dl dl x
-          echo "--- 所有 release:" >> g3.log
-          gh release list -R "$GITHUB_REPOSITORY" -L 20 >> g3.log 2>&1 || true
+          # 遍历 release 钉原版 APK + zygisk 包（试下载失败属预期，缺失检查为门禁）
+          for T in $(gh release list -R "$GITHUB_REPOSITORY" -L 30 | awk -F'\t' '{print $3}'); do
+            if [ -z "$(ls apk-dl/syyjsn*.apk 2>/dev/null | head -1)" ]; then
+              gh release download "$T" -R "$GITHUB_REPOSITORY" -D apk-dl --pattern 'syyjsn*.apk' --clobber >> g3.log 2>&1 || true
+            fi
+            if [ -z "$(ls dl/zygisk-hachimi*.zip 2>/dev/null | head -1)" ]; then
+              gh release download "$T" -R "$GITHUB_REPOSITORY" -D dl --pattern 'zygisk-hachimi*.zip' --clobber >> g3.log 2>&1 || true
+            fi
+          done
 
-          REL_APK=$(gh release list -R "$GITHUB_REPOSITORY" -L 30 --json tagName,assets \
-            -q '.[] | select([.assets[].name] | map(select(endswith(".apk"))) | length > 0) | .tagName' | head -1 || true)
-          REL_ZIP=$(gh release list -R "$GITHUB_REPOSITORY" -L 30 --json tagName,assets \
-            -q '.[] | select([.assets[].name] | map(select(endswith(".zip"))) | length > 0) | .tagName' | head -1 || true)
-          echo "带 apk 的 release: ${REL_APK:-<无>}" >> g3.log
-          echo "带 zip 的 release: ${REL_ZIP:-<无>}" >> g3.log
-
-          if [ -n "$REL_APK" ]; then
-            gh release download "$REL_APK" -R "$GITHUB_REPOSITORY" -D apk-dl --pattern '*.apk' --clobber >> g3.log 2>&1 || true
-          fi
-          if [ -n "$REL_ZIP" ]; then
-            gh release download "$REL_ZIP" -R "$GITHUB_REPOSITORY" -D dl --pattern '*.zip' --clobber >> g3.log 2>&1 || true
-          fi
-
-          APK=$(find apk-dl -name '*.apk' | head -1 || true)
-          Z=$(find dl -name '*.zip' | head -1 || true)
-          [ -n "$Z" ] && unzip -o -q "$Z" 'lib/*' -d x 2>/dev/null || true
-          SO=$(find x -path '*arm64-v8a*' -name 'libhachimi.so' | head -1 || true)
+          APK=$(find apk-dl -name '*.apk' | head -1)
+          Z=$(find dl -name '*.zip' | head -1)
+          if [ -n "$Z" ]; then unzip -o -q "$Z" 'lib/*' -d x; fi
+          SO=$(find x -path '*arm64-v8a*' -name 'libhachimi.so' | head -1)
           echo "APK=$APK ($( [ -n "$APK" ] && stat -c%s "$APK" || echo 0) B)" >> g3.log
           echo "SO=$SO ($( [ -n "$SO" ] && stat -c%s "$SO" || echo 0) B)" >> g3.log
-          if [ -z "$APK" ] || [ -z "$SO" ]; then echo "跳过：缺输入" >> g3.log; exit 0; fi
+          if [ -z "$APK" ] || [ -z "$SO" ]; then echo "跳过：缺输入" >> g3.log; echo "::error::缺输入，失败如实红（B类整改）"; exit 1; fi
           echo "APK=$APK" >> $GITHUB_ENV
           echo "SO=$SO" >> $GITHUB_ENV
           echo "READY=true" >> $GITHUB_ENV
@@ -62,7 +63,7 @@ jobs:
         if: env.READY == 'true'
         run: |
           mkdir -p out
-          python3 tools/dex_inject.py "$APK" "$SO" out > g3.out 2>&1 || true
+          python3 tools/dex_inject.py "$APK" "$SO" out > g3.out 2>&1 || { tail -50 g3.out; echo "::error::工具脚本失败: tools/dex_inject.py"; exit 1; }
           tail -c 20000 g3.out >> g3.log
           ls -l out >> g3.log || true
 
@@ -96,6 +97,7 @@ jobs:
         with:
           name: dex-inject-apk
           path: ${{ env.OUT_APK }}
+          if-no-files-found: error
           retention-days: 14
           compression-level: 0
 
