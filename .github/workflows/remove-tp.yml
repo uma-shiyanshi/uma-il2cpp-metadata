@@ -73,7 +73,7 @@ jobs:
           "$ZA" -p -f 4 out/no-tp.apk out/aligned.apk
           keytool -genkeypair -v -keystore t.jks -alias t -keyalg RSA -keysize 2048 \
             -validity 10000 -storepass tpass -keypass tpass \
-            -dname "CN=NOTP,OU=Uma,O=DSH,L=NA,S=NA,C=JP" > /dev/null 2>&1
+            -dname "CN=NOTP,OU=Uma,O=DSH,L=NA,S=NA,C=JP"
           "$AS" sign --ks t.jks --ks-pass pass:tpass --key-pass pass:tpass \
             --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
             --out out/no-tp-signed.apk out/aligned.apk
