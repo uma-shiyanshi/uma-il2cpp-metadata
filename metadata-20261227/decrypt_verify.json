@@ -1,0 +1,78 @@
+{
+ "md_size": 34046408,
+ "md_head": "af1bb1fa1b00000000010000387c0300",
+ "md_first_descs": [
+  [
+   "0x100",
+   228408
+  ],
+  [
+   "0x37d38",
+   1054260
+  ],
+  [
+   "0x13936c",
+   9963244
+  ],
+  [
+   "0xab9a58",
+   4872
+  ],
+  [
+   "0xabad60",
+   629960
+  ]
+ ],
+ "md_last_end": "0x20781c8",
+ "parse_check_stdout": "file      : out260/global-metadata.dec.dat\nsize      : 34046408\nsanity    : 0xFAB11BAF ok, version=27\nsections  : 31, gaps=0, last_end=0x20781C8 (file=0x20781C8)\nlast sec ends at EOF: True\ntypes     : 33716\nmethods   : 225045 (sum method_count=664230757, MISMATCH)\nfields    : 267419 (sum field_count=664195327, MISMATCH)\nmethod token monotonic: breaks=2820\n",
+ "parse_check_stderr": "",
+ "parse_check_rc": 1,
+ "code_range": [
+  "0x14640e0",
+  "0x60eebbc"
+ ],
+ "code_sections": [
+  [
+   ".text",
+   "0x14640e0",
+   5173176
+  ],
+  [
+   "il2cpp",
+   "0x1953098",
+   75086628
+  ]
+ ],
+ "decrypted_segments": 1,
+ "seg_first": [
+  [
+   "0x1950000",
+   "0x1952050",
+   "0x1955f50"
+  ]
+ ],
+ "seg_last": [
+  [
+   "0x1950000",
+   "0x1952050",
+   "0x1955f50"
+  ]
+ ],
+ "arm_score_before_avg": 0.297,
+ "arm_score_after_avg": 0.812,
+ "disasm_sample_off": "0x1952050",
+ "disasm_sample": [
+  "0x1952050  b #0x195205c",
+  "0x1952054  cmp x1, #0x19",
+  "0x1952058  b.ls #0x1952338",
+  "0x195205c  mov x4, #0",
+  "0x1952060  mov x5, #0",
+  "0x1952064  b #0x195206c",
+  "0x1952068  mov x4, x1",
+  "0x195206c  ldrh w14, [x0, #0x18]",
+  "0x1952070  mov x9, #0",
+  "0x1952074  mov x10, #0",
+  "0x1952078  mov x12, #0",
+  "0x195207c  mov x11, #0"
+ ]
+}
