@@ -1,0 +1,50 @@
+name: cn260-decrypt
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cn260-decrypt.yml', 'tools/cn260_analyze.py']
+permissions:
+  contents: write
+defaults:
+  run:
+    shell: bash
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: download 2.6.0 APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p dl
+          gh release download v0.16.0-syyjsn-2.6.0 -p 'syyjsn_2.6.0.apk' -D dl
+          ls -la dl
+      - name: analyze
+        run: |
+          set -euo pipefail
+          python3 tools/cn260_analyze.py | tee analyze.log
+      - name: commit results + encrypted files
+        if: always()
+        run: |
+          set -euo pipefail
+          git config user.name "cn260-ci" && git config user.email "ci@users.noreply.github.com"
+          mkdir -p metadata-20261227
+          cp out260/REPORT.md out260/analysis.json metadata-20261227/ 2>/dev/null || true
+          cp out260/global-metadata.dat metadata-20261227/global-metadata.enc.dat 2>/dev/null || true
+          [ -f out260/libil2cpp.so ] && gzip -c out260/libil2cpp.so > metadata-20261227/libil2cpp.so.gz
+          cp analyze.log metadata-20261227/ 2>/dev/null || true
+          git add metadata-20261227 2>/dev/null || true
+          git diff --cached --quiet || (git commit -q -m "cn260: 2.6.0 加密对照分析 + 提取件（metadata/so）" && git push)
+          git diff --cached --stat | tail -6
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cn260-analysis
+          path: |
+            out260/REPORT.md
+            out260/analysis.json
+            analyze.log
