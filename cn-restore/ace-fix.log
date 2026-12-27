@@ -1,0 +1,148 @@
+目标 so: pack/libhachimi-cn-ace.so (14818352 B)
+=== 修复前 DT_NEEDED ===
+ 0x0000000000000001 (NEEDED)             Shared library: [liblog.so]
+ 0x0000000000000001 (NEEDED)             Shared library: [libdl.so]
+ 0x0000000000000001 (NEEDED)             Shared library: [libm.so]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so]
+=== 未定义符号 UND ===
+
+_ZdlPv
+_Znwm
+__android_log_buf_write
+__android_log_write
+__cxa_atexit
+__cxa_finalize
+__errno
+__register_atfork
+__sF
+__stack_chk_fail
+__strlen_chk
+__vsnprintf_chk
+abort
+acosf
+atan2f
+bind
+calloc
+clock_gettime
+clock_nanosleep
+close
+closedir
+connect
+cos
+cosf
+dirfd
+dl_iterate_phdr
+dlopen
+dlsym
+exit
+exp2f
+fclose
+fcntl
+fdatasync
+fdopendir
+feof
+fflush
+fgets
+fopen
+fprintf
+free
+freeaddrinfo
+fstat
+fwrite
+gai_strerror
+getaddrinfo
+getauxval
+getc
+getcwd
+getenv
+getpeername
+getpid
+getrandom
+getsockname
+getsockopt
+gettid
+hypotf
+ioctl
+listen
+log10
+lseek64
+lstat
+malloc
+memcmp
+memcpy
+memmove
+memset
+mkdir
+mmap
+mprotect
+munmap
+open
+openat
+openat64
+poll
+posix_memalign
+pow
+powf
+prctl
+pthread_attr_destroy
+pthread_attr_init
+pthread_attr_setstacksize
+pthread_create
+pthread_detach
+pthread_getspecific
+pthread_key_create
+pthread_key_delete
+pthread_mutex_lock
+pthread_mutex_unlock
+pthread_rwlock_rdlock
+pthread_rwlock_unlock
+pthread_rwlock_wrlock
+pthread_setspecific
+read
+readdir
+readlink
+readlinkat
+readv
+realloc
+realpath
+recv
+sched_yield
+send
+setsockopt
+shutdown
+sin
+sincos
+sincosf
+socket
+sscanf
+stat
+strcmp
+strerror_r
+strlen
+strncpy
+strstr
+syscall
+sysconf
+unlink
+unlinkat
+write
+writev
+=== C++ 运行时符号 ===
+_ZdlPv
+_Znwm
+__cxa_atexit
+__cxa_finalize
+已补 DT_NEEDED libc++_shared.so
+=== 修复后 DT_NEEDED ===
+ 0x0000000000000001 (NEEDED)             Shared library: [libc++_shared.so]
+ 0x0000000000000001 (NEEDED)             Shared library: [liblog.so]
+ 0x0000000000000001 (NEEDED)             Shared library: [libdl.so]
+ 0x0000000000000001 (NEEDED)             Shared library: [libm.so]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so]
+=== 修复后仍 UND 的 C++ 符号（应由 libc++_shared 提供）===
+__cxa_finalize@LIBC
+__cxa_atexit@LIBC
+_Znwm
+_ZdlPv
+输出: fixed/libhachimi-cn-ace-imports-fixed.so (14878593 B)
+sha256: bd458aed30b78ef75acf693ac435388357bcf979de06744f4ef76b62f60560fc
