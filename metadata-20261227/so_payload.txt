@@ -1,0 +1,141 @@
+file: metadata-20261227/libil2cpp.so  size: 136418056
+未覆盖区间 12 处，合计 87322 B
+  0x0~0x2E8     744 B  -
+  0x1A4CF~0x1A4D0       1 B  -
+  0x2C104~0x2CC9C    2968 B  -
+  0x145F0B0~0x1461F60   11952 B  -
+  0x60EEBBC~0x60EEBC0       4 B  -
+  0x680170D~0x6801710       3 B  -
+  0x6B2DE8C~0x6B2DE90       4 B  -
+  0x787A560~0x787B048    2792 B  -
+  0x787B058~0x787B060       8 B  -
+  0x7BB8508~0x7BB86E8     480 B  -
+  0x8203F66~0x8214470   66826 B  ELF_HOOK_,stub_,MetadataCache,il2cpp_init
+  0x8218D04~0x8219308    1540 B  -
+
+======================================================================
+重点区间 0x8203F66 ~ 0x8214470  (66826 B)
+head: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+
+-- u64 视图（前 16 个）--
+  +0x0000  0x0000000000000000 -> .shstrtab
+  +0x0008  0x0000000000000000 -> .shstrtab
+  +0x0010  0x0000000000000000 -> .shstrtab
+  +0x0018  0x0000000000000000 -> .shstrtab
+  +0x0020  0x0000000000000000 -> .shstrtab
+  +0x0028  0x0000000000000000 -> .shstrtab
+  +0x0030  0x0000000000000000 -> .shstrtab
+  +0x0038  0x0000000000000000 -> .shstrtab
+  +0x0040  0x0000000000000000 -> .shstrtab
+  +0x0048  0x0000000000000000 -> .shstrtab
+  +0x0050  0x0000000000000000 -> .shstrtab
+  +0x0058  0x0000000000000000 -> .shstrtab
+  +0x0060  0x0000000000000000 -> .shstrtab
+  +0x0068  0x0000000000000000 -> .shstrtab
+  +0x0070  0x0000000000000000 -> .shstrtab
+
+-- u32 视图（前 16 个）--
+  +0x0000  0x00000000 -> .shstrtab
+  +0x0004  0x00000000 -> .shstrtab
+  +0x0008  0x00000000 -> .shstrtab
+  +0x000C  0x00000000 -> .shstrtab
+  +0x0010  0x00000000 -> .shstrtab
+  +0x0014  0x00000000 -> .shstrtab
+  +0x0018  0x00000000 -> .shstrtab
+  +0x001C  0x00000000 -> .shstrtab
+  +0x0020  0x00000000 -> .shstrtab
+  +0x0024  0x00000000 -> .shstrtab
+  +0x0028  0x00000000 -> .shstrtab
+  +0x002C  0x00000000 -> .shstrtab
+  +0x0030  0x00000000 -> .shstrtab
+  +0x0034  0x00000000 -> .shstrtab
+  +0x0038  0x00000000 -> .shstrtab
+
+-- 可读字符串 122 条（前 60）--
+  +0x0C2DE  Android
+  +0x0C2EA  r27c
+  +0x0C32A  12479018
+  +0x0CDD7  __cxa_finalize
+  +0x0CDE6  __cxa_atexit
+  +0x0CDF3  xxxxXXXXxxxx
+  +0x0CE26  g_tprt_pfn_array
+  +0x0CE37  __errno
+  +0x0CE3F  __stack_chk_fail
+  +0x0CE50  vsnprintf
+  +0x0CE5A  stub_decrypt_elf
+  +0x0CE6B  stub_read
+  +0x0CE75  stub_write
+  +0x0CE80  stub_close
+  +0x0CE8B  stub_mmap
+  +0x0CE95  stub_munmap
+  +0x0CEA1  stub_dlsym
+  +0x0CEAC  stub_fopen
+  +0x0CEB7  stub_fread
+  +0x0CEC2  stub_fwrite
+  +0x0CECE  stub_fclose
+  +0x0CEDA  stub_recv
+  +0x0CEE4  stub_recvfrom
+  +0x0CEF2  stub_send
+  +0x0CEFC  stub_sendto
+  +0x0CF08  stub_strlen
+  +0x0CF14  stub_strcmp
+  +0x0CF20  stub_strstr
+  +0x0CF2C  stub_strchr
+  +0x0CF38  stub_strrchr
+  +0x0CF45  stub_time
+  +0x0CF4F  stub_gettimeofday
+  +0x0CF61  stub_settimeofday
+  +0x0CF73  ELF_HOOK_BRIDGE_MetadataCache_Register
+  +0x0CF9A  ELF_HOOK_MetadataCache_Register
+  +0x0CFBA  ELF_HOOK_BRIDGE_InitializeMethodMetadata
+  +0x0CFE3  ELF_HOOK_InitializeMethodMetadata
+  +0x0D005  ELF_HOOK_BRIDGE_InitializeAllMethodMetadata
+  +0x0D031  ELF_HOOK_InitializeAllMethodMetadata
+  +0x0D056  ELF_HOOK_BRIDGE_LoadMetadataFile
+  +0x0D077  ELF_HOOK_LoadMetadataFile
+  +0x0D091  ELF_HOOK_BRIDGE_InitializeRuntimeMetadata
+  +0x0D0BB  ELF_HOOK_InitializeRuntimeMetadata
+  +0x0D0DE  g_tprt_ori_array
+  +0x0D0EF  ELF_HOOK_BRIDGE_il2cpp_init
+  +0x0D10B  ELF_HOOK_il2cpp_init
+  +0x0D120  ELF_HOOK_BRIDGE_il2cpp_runtime_invoke
+  +0x0D146  ELF_HOOK_il2cpp_runtime_invoke
+  +0x0D165  ELF_HOOK_BRIDGE_JNI_OnLoad
+  +0x0D180  ELF_HOOK_JNI_OnLoad
+  +0x0D194  ELF_HOOK_BRIDGE_Java_com_epicgames_ue4_VolumeReceiver_volumeChanged
+  +0x0D1D8  ELF_HOOK_Java_com_epicgames_ue4_VolumeReceiver_volumeChanged
+  +0x0D215  ELF_HOOK_BRIDGE_UE4_FPakInfo_Serialize
+  +0x0D23C  ELF_HOOK_UE4_FPakInfo_Serialize
+  +0x0D25C  ELF_HOOK_BRIDGE_unity_fileaccessor_read
+  +0x0D284  ELF_HOOK_unity_fileaccessor_read
+  +0x0D2A5  ELF_HOOK_BRIDGE_unity_fileaccessor_read_before2020
+  +0x0D2D8  ELF_HOOK_unity_fileaccessor_read_before2020
+  +0x0D304  ELF_HOOK_BRIDGE_cocos2d_JNI_OnLoad
+  +0x0D327  ELF_HOOK_cocos2d_JNI_OnLoad
+
+-- 指针候选 6942 / 8353 槽位（前 25）--
+  +0x00000  -> 0x0 (.shstrtab)
+  +0x00008  -> 0x0 (.shstrtab)
+  +0x00010  -> 0x0 (.shstrtab)
+  +0x00018  -> 0x0 (.shstrtab)
+  +0x00020  -> 0x0 (.shstrtab)
+  +0x00028  -> 0x0 (.shstrtab)
+  +0x00030  -> 0x0 (.shstrtab)
+  +0x00038  -> 0x0 (.shstrtab)
+  +0x00040  -> 0x0 (.shstrtab)
+  +0x00048  -> 0x0 (.shstrtab)
+  +0x00050  -> 0x0 (.shstrtab)
+  +0x00058  -> 0x0 (.shstrtab)
+  +0x00060  -> 0x0 (.shstrtab)
+  +0x00068  -> 0x0 (.shstrtab)
+  +0x00070  -> 0x0 (.shstrtab)
+  +0x00078  -> 0x0 (.shstrtab)
+  +0x00080  -> 0x0 (.shstrtab)
+  +0x00088  -> 0x0 (.shstrtab)
+  +0x00090  -> 0x0 (.shstrtab)
+  +0x00098  -> 0x0 (.shstrtab)
+  +0x000A0  -> 0x0 (.shstrtab)
+  +0x000A8  -> 0x0 (.shstrtab)
+  +0x000B0  -> 0x0 (.shstrtab)
+  +0x000B8  -> 0x0 (.shstrtab)
+  +0x000C0  -> 0x0 (.shstrtab)
