@@ -45,13 +45,13 @@ ERROR: Some errors in dumping
 ERROR: Some errors in dumping
 ERROR: Some errors in dumping
 ERROR: Some errors in dumping
+ERROR: Some errors in dumping
+ERROR: Some errors in dumping
+ERROR: Some errors in dumping
 Done!
 Generate struct...
-System.IndexOutOfRangeException: Index was outside the bounds of the array.
-   at Il2CppDumper.Il2CppExecutor.GetGenericContainerParams(Il2CppGenericContainer genericContainer) in /home/runner/work/uma-il2cpp-metadata/uma-il2cpp-metadata/ild/Il2CppDumper/Utils/Il2CppExecutor.cs:line 199
-   at Il2CppDumper.Il2CppExecutor.GetTypeDefName(Il2CppTypeDefinition typeDef, Boolean addNamespace, Boolean genericParameter) in /home/runner/work/uma-il2cpp-metadata/uma-il2cpp-metadata/ild/Il2CppDumper/Utils/Il2CppExecutor.cs:line 179
-   at Il2CppDumper.StructGenerator.CreateStructNameDic(Il2CppTypeDefinition typeDef) in /home/runner/work/uma-il2cpp-metadata/uma-il2cpp-metadata/ild/Il2CppDumper/Outputs/StructGenerator.cs:line 994
-   at Il2CppDumper.StructGenerator.WriteScript(String outputDir) in /home/runner/work/uma-il2cpp-metadata/uma-il2cpp-metadata/ild/Il2CppDumper/Outputs/StructGenerator.cs:line 55
+System.Collections.Generic.KeyNotFoundException: The given key 'Il2CppDumper.Il2CppTypeDefinition' was not present in the dictionary.
+   at Il2CppDumper.StructGenerator.WriteScript(String outputDir) in /home/runner/work/uma-il2cpp-metadata/uma-il2cpp-metadata/ild/Il2CppDumper/Outputs/StructGenerator.cs:line 67
    at Il2CppDumper.Program.Dump(Metadata metadata, Il2Cpp il2Cpp, String outputDir) in /home/runner/work/uma-il2cpp-metadata/uma-il2cpp-metadata/ild/Il2CppDumper/Program.cs:line 265
    at Il2CppDumper.Program.Main(String[] args) in /home/runner/work/uma-il2cpp-metadata/uma-il2cpp-metadata/ild/Il2CppDumper/Program.cs:line 99
 Press any key to exit...
