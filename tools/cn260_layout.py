@@ -74,6 +74,39 @@ if not R['assume_88_32_12']['all_divisible']:
                                    'mc':[hex(x) for x in mc],'fc':[hex(x) for x in fc]})
     R['alt_stride_combos'] = combos
 
+# 5) u32 偏移求和（method_count/field_count 可能改为 u32）
+sum32 = {}
+for o in range(0, TS-3, 4):
+    sum32[o] = sum(struct.unpack_from('<I', d, toff+i*TS+o)[0] for i in range(tn))
+R['u32_sum_by_offset'] = {hex(o): v for o, v in sum32.items()}
+R['mc_u32_candidates'] = [hex(o) for o, v in sum32.items() if v == mn]
+R['fc_u32_candidates'] = [hex(o) for o, v in sum32.items() if v == fn]
+# u32 低16/高16 分别求和
+lo16 = {o: sum(struct.unpack_from('<I', d, toff+i*TS+o)[0] & 0xFFFF for i in range(tn)) for o in range(0, TS-3, 4)}
+hi16 = {o: sum(struct.unpack_from('<I', d, toff+i*TS+o)[0] >> 16 for i in range(tn)) for o in range(0, TS-3, 4)}
+R['mc_lo16'] = [hex(o) for o,v in lo16.items() if v==mn]; R['mc_hi16'] = [hex(o) for o,v in hi16.items() if v==mn]
+R['fc_lo16'] = [hex(o) for o,v in lo16.items() if v==fn]; R['fc_hi16'] = [hex(o) for o,v in hi16.items() if v==fn]
+# 6) 转储前 4 个 type 行（88B）
+rows_hex = []
+for i in range(4):
+    b = toff + i*TS
+    row = d[b:b+TS]
+    nm = struct.unpack_from('<I', d, b)[0]; ns = struct.unpack_from('<I', d, b+4)[0]
+    rows_hex.append({'i': i, 'name_off': hex(nm), 'ns_off': hex(ns), 'hex': row.hex()})
+R['type_row_samples'] = rows_hex
+# 7) method token@0x10 断裂位置样本
+brk = []; prev = -1
+for i in range(mn):
+    t = struct.unpack_from('<I', d, moff+i*MS+0x10)[0]
+    if t < prev: brk.append(i)
+    prev = t
+R['token0x10_break_count'] = len(brk); R['token0x10_break_sample'] = brk[:20]
+# 8) 前 4 个 method 行
+mrows = []
+for i in range(4):
+    b = moff+i*MS; mrows.append({'i': i, 'hex': d[b:b+MS].hex()})
+R['method_row_samples'] = mrows
+
 os.makedirs('outlayout', exist_ok=True)
 json.dump(R, open('outlayout/layout.json','w'), ensure_ascii=False, indent=1)
 L = ['# 国服 2.6.0 metadata 表布局推导（自动生成）', '',
@@ -83,6 +116,11 @@ L = ['# 国服 2.6.0 metadata 表布局推导（自动生成）', '',
      f"- 偏移对: {R['count_offset_pairs']}",
      f"- method token 零断裂偏移: {R['method_token_best']}",
      f"- method token 各偏移断裂数: {R['method_token_breaks_by_offset']}"]
+L += [f"- u32 mc候选 {R['mc_u32_candidates']} fc候选 {R['fc_u32_candidates']}",
+      f"- lo16 mc {R['mc_lo16']} fc {R['fc_lo16']} | hi16 mc {R['mc_hi16']} fc {R['fc_hi16']}",
+      f"- token@0x10 断裂 {R['token0x10_break_count']} 样本 {R['token0x10_break_sample']}",
+      f"- type行样本 {json.dumps(R['type_row_samples'],ensure_ascii=False)}",
+      f"- method行样本 {json.dumps(R['method_row_samples'],ensure_ascii=False)}"]
 if 'alt_stride_combos' in R:
     L += ['- 备选行宽组合: ' + json.dumps(R['alt_stride_combos'], ensure_ascii=False)]
 open('outlayout/LAYOUT.md','w').write('\n'.join(L)+'\n')
