@@ -1,0 +1,92 @@
+name: cn-fix-imports
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cn-fix-imports.yml']
+permissions:
+  contents: write
+defaults:
+  run:
+    shell: bash
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: download proxy APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p dl
+          # 取含 hachimi 代理 libmain 的包（体积 ~308MB 的 v2）
+          gh release download tests-20261227-0141 -p 'hachimi-patched-apk-v2-*.apk' -D dl
+          ls -la dl
+      - name: diagnose proxy libmain
+        run: |
+          set -euo pipefail
+          APK=$(find dl -name '*.apk' | head -1)
+          mkdir -p chk
+          unzip -q -o "$APK" 'lib/arm64-v8a/libmain.so' 'lib/arm64-v8a/libc++_shared.so' -d chk
+          LM=chk/lib/arm64-v8a/libmain.so
+          {
+            echo "APK: $APK"
+            echo "libmain.so 大小: $(stat -c%s "$LM") B （原版桩=10520；代理=15-25MB）"
+            echo "--- DT_NEEDED ---"; readelf -d "$LM" | grep -E 'NEEDED|SONAME'
+            echo "--- UND 符号 ---"; readelf --dyn-syms -W "$LM" | awk '$7=="UND"{print $8}' | sed 's/@.*//' | sort -u | tee proxy_und.txt
+            echo "--- _Znwm 是否未定义 ---"; grep -x '_Znwm' proxy_und.txt && echo "确认：_Znwm 未定义" || echo "_Znwm 不在 UND"
+            echo "--- libc++_shared.so 在 APK? ---"; ls -la chk/lib/arm64-v8a/libc++_shared.so
+            echo "--- libc++_shared 导出 _Znwm? ---"; readelf --dyn-syms -W chk/lib/arm64-v8a/libc++_shared.so | grep -w '_Znwm' || true
+          } 2>&1 | tee diag.txt
+      - name: patchelf add-needed + repack + sign
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq patchelf >/dev/null
+          APK=$(find dl -name '*.apk' | head -1)
+          rm -rf work out && mkdir -p work out
+          unzip -q "$APK" -d work
+          LM=work/lib/arm64-v8a/libmain.so
+          # 若代理确实缺 libc++_shared 依赖则补
+          if ! readelf -d "$LM" | grep -q 'libc++_shared.so'; then
+            patchelf --add-needed libc++_shared.so "$LM"
+            echo "已补 DT_NEEDED libc++_shared.so" | tee -a diag.txt
+          else
+            echo "已有 libc++_shared 依赖，无需补" | tee -a diag.txt
+          fi
+          echo "--- 补后 DT_NEEDED ---" | tee -a diag.txt
+          readelf -d "$LM" | grep NEEDED | tee -a diag.txt
+          ( cd work && zip -q -0 ../out/app-fix.apk lib/arm64-v8a/libmain.so )
+          cp "$APK" out/base.apk
+          # 用修改后的 libmain 覆盖进完整 APK
+          cp "$APK" out/app-fix.apk
+          ( cd work && zip -q -0 ../out/app-fix.apk lib/arm64-v8a/libmain.so )
+          ZA=$(ls "$ANDROID_HOME"/build-tools/*/zipalign | sort -V | tail -1)
+          AS=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$ZA" -p -f 4 out/app-fix.apk out/app-aligned.apk
+          keytool -genkeypair -keystore fix.jks -alias fix -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass fixpass -keypass fixpass -dname "CN=Fix,OU=Uma,O=DSH,L=NA,S=NA,C=JP" >/dev/null 2>&1
+          "$AS" sign --ks fix.jks --ks-pass pass:fixpass --key-pass pass:fixpass \
+            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
+            --out out/cn260-imports-fixed.apk out/app-aligned.apk
+          "$AS" verify out/cn260-imports-fixed.apk && echo "签名 ok" | tee -a diag.txt
+          echo "输出: out/cn260-imports-fixed.apk ($(stat -c%s out/cn260-imports-fixed.apk) B)" | tee -a diag.txt
+          echo "sha256: $(sha256sum out/cn260-imports-fixed.apk | cut -d' ' -f1)" | tee -a diag.txt
+      - name: commit diag
+        if: always()
+        run: |
+          git config user.name "cn-ci" && git config user.email "ci@users.noreply.github.com"
+          mkdir -p cn-imports
+          cp diag.txt proxy_und.txt cn-imports/ 2>/dev/null || true
+          git add cn-imports 2>/dev/null || true
+          git diff --cached --quiet || (git commit -q -m "cn-imports: 代理 libmain 补 libc++_shared 依赖诊断" && git pull --rebase origin main && git push)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cn260-imports-fixed
+          path: |
+            out/cn260-imports-fixed.apk
+            diag.txt
+          retention-days: 14
+          compression-level: 0
