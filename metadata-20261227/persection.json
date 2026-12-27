@@ -1,0 +1,291 @@
+{
+ "header_key": "0x66",
+ "sections": {
+  "stringLiteral": {
+   "off": "0x100",
+   "size": 228408,
+   "zeros_identity": 79669,
+   "zeros_xor66": 27089,
+   "key": "0x0",
+   "frac66_after_xor": 0.349
+  },
+  "stringLiteralData": {
+   "off": "0x37d38",
+   "size": 1054260,
+   "zeros_identity": 3400,
+   "zeros_xor66": 8267,
+   "key": "0x66",
+   "frac66_after_xor": 0.003
+  },
+  "string": {
+   "off": "0x13936c",
+   "size": 9963244,
+   "zeros_identity": 263422,
+   "zeros_xor66": 128043,
+   "key": "0x0",
+   "frac66_after_xor": 0.026
+  },
+  "events": {
+   "off": "0xab9a58",
+   "size": 4872,
+   "zeros_identity": 2261,
+   "zeros_xor66": 4,
+   "key": "0x0",
+   "frac66_after_xor": 0.464
+  },
+  "properties": {
+   "off": "0xabad60",
+   "size": 629960,
+   "zeros_identity": 243744,
+   "zeros_xor66": 85192,
+   "key": "0x0",
+   "frac66_after_xor": 0.387
+  },
+  "methods": {
+   "off": "0xb54a28",
+   "size": 7201440,
+   "zeros_identity": 1801926,
+   "zeros_xor66": 604819,
+   "key": "0x0",
+   "frac66_after_xor": 0.25
+  },
+  "parameterDefaultValues": {
+   "off": "0x1232cc8",
+   "size": 141912,
+   "zeros_identity": 35520,
+   "zeros_xor66": 14326,
+   "key": "0x0",
+   "frac66_after_xor": 0.25
+  },
+  "fieldDefaultValues": {
+   "off": "0x1255720",
+   "size": 1688796,
+   "zeros_identity": 445479,
+   "zeros_xor66": 146437,
+   "key": "0x0",
+   "frac66_after_xor": 0.264
+  },
+  "fieldAndParameterDefaultValueData": {
+   "off": "0x13f1bfc",
+   "size": 1155332,
+   "zeros_identity": 249274,
+   "zeros_xor66": 93018,
+   "key": "0x0",
+   "frac66_after_xor": 0.216
+  },
+  "fieldMarshaledSizes": {
+   "off": "0x150bd00",
+   "size": 136356,
+   "zeros_identity": 56337,
+   "zeros_xor66": 18374,
+   "key": "0x0",
+   "frac66_after_xor": 0.413
+  },
+  "parameters": {
+   "off": "0x152d1a4",
+   "size": 2735076,
+   "zeros_identity": 652018,
+   "zeros_xor66": 221474,
+   "key": "0x0",
+   "frac66_after_xor": 0.238
+  },
+  "fields": {
+   "off": "0x17c8d88",
+   "size": 3209028,
+   "zeros_identity": 694342,
+   "zeros_xor66": 232782,
+   "key": "0x0",
+   "frac66_after_xor": 0.216
+  },
+  "genericParameters": {
+   "off": "0x1ad84cc",
+   "size": 27568,
+   "zeros_identity": 18304,
+   "zeros_xor66": 8,
+   "key": "0x0",
+   "frac66_after_xor": 0.664
+  },
+  "genericParameterConstraints": {
+   "off": "0x1adf07c",
+   "size": 2800,
+   "zeros_identity": 1396,
+   "zeros_xor66": 0,
+   "key": "0x0",
+   "frac66_after_xor": 0.499
+  },
+  "genericContainers": {
+   "off": "0x1adfb6c",
+   "size": 22064,
+   "zeros_identity": 3924,
+   "zeros_xor66": 10406,
+   "key": "0x66",
+   "frac66_after_xor": 0.178
+  },
+  "nestedTypes": {
+   "off": "0x1ae519c",
+   "size": 66776,
+   "zeros_identity": 25384,
+   "zeros_xor66": 8259,
+   "key": "0x0",
+   "frac66_after_xor": 0.38
+  },
+  "interfaces": {
+   "off": "0x1af5674",
+   "size": 51244,
+   "zeros_identity": 23685,
+   "zeros_xor66": 1877,
+   "key": "0x0",
+   "frac66_after_xor": 0.462
+  },
+  "vtableMethods": {
+   "off": "0x1b01ea0",
+   "size": 1133380,
+   "zeros_identity": 154866,
+   "zeros_xor66": 52098,
+   "key": "0x0",
+   "frac66_after_xor": 0.137
+  },
+  "interfaceOffsets": {
+   "off": "0x1c169e4",
+   "size": 193032,
+   "zeros_identity": 89906,
+   "zeros_xor66": 30686,
+   "key": "0x0",
+   "frac66_after_xor": 0.466
+  },
+  "typeDefinitions": {
+   "off": "0x1c45bec",
+   "size": 2967008,
+   "zeros_identity": 822097,
+   "zeros_xor66": 273570,
+   "key": "0x0",
+   "frac66_after_xor": 0.277
+  },
+  "images": {
+   "off": "0x1f1a1cc",
+   "size": 2960,
+   "zeros_identity": 1542,
+   "zeros_xor66": 1,
+   "key": "0x0",
+   "frac66_after_xor": 0.521
+  },
+  "assemblies": {
+   "off": "0x1f1ad5c",
+   "size": 4736,
+   "zeros_identity": 3532,
+   "zeros_xor66": 2,
+   "key": "0x0",
+   "frac66_after_xor": 0.746
+  },
+  "fieldRefs": {
+   "off": "0x1f1bfdc",
+   "size": 7064,
+   "zeros_identity": 4655,
+   "zeros_xor66": 4,
+   "key": "0x0",
+   "frac66_after_xor": 0.659
+  },
+  "referencedAssemblies": {
+   "off": "0x1f1db74",
+   "size": 1652,
+   "zeros_identity": 1312,
+   "zeros_xor66": 0,
+   "key": "0x0",
+   "frac66_after_xor": 0.794
+  },
+  "attributeData": {
+   "off": "0x1f1e1e8",
+   "size": 991920,
+   "zeros_identity": 335056,
+   "zeros_xor66": 112174,
+   "key": "0x0",
+   "frac66_after_xor": 0.338
+  },
+  "attributeDataRange": {
+   "off": "0x2010498",
+   "size": 374868,
+   "zeros_identity": 138260,
+   "zeros_xor66": 49151,
+   "key": "0x0",
+   "frac66_after_xor": 0.369
+  },
+  "unresolvedVirtualCall": {
+   "off": "0x206bcec",
+   "size": 26944,
+   "zeros_identity": 10315,
+   "zeros_xor66": 2656,
+   "key": "0x0",
+   "frac66_after_xor": 0.383
+  },
+  "unresolvedVirtualCallParameterTypes": {
+   "off": "0x207262c",
+   "size": 19360,
+   "zeros_identity": 5,
+   "zeros_xor66": 12297,
+   "key": "0x66",
+   "frac66_after_xor": 0.0
+  },
+  "windowsRuntimeStrings": {
+   "off": "0x20771cc",
+   "size": 4092,
+   "zeros_identity": 6,
+   "zeros_xor66": 2061,
+   "key": "0x66",
+   "frac66_after_xor": 0.001
+  }
+ },
+ "verify": {
+  "types": 33716,
+  "methods": 225045,
+  "fields": 267419,
+  "sum_method_count": 219786513,
+  "sum_field_count": 219841435,
+  "method_match": false,
+  "field_match": false,
+  "method_token0x14_breaks": 22442
+ },
+ "type_row_samples": [
+  {
+   "i": 0,
+   "name": 42,
+   "ns": 9,
+   "mc": 0,
+   "fc": 0
+  },
+  {
+   "i": 1,
+   "name": 51,
+   "ns": 9,
+   "mc": 2,
+   "fc": 0
+  },
+  {
+   "i": 2,
+   "name": 79,
+   "ns": 9,
+   "mc": 2,
+   "fc": 0
+  },
+  {
+   "i": 3,
+   "name": 110,
+   "ns": 118,
+   "mc": 7,
+   "fc": 0
+  },
+  {
+   "i": 4,
+   "name": 303,
+   "ns": 118,
+   "mc": 7,
+   "fc": 1
+  },
+  {
+   "i": 5,
+   "name": 414,
+   "ns": 118,
+   "mc": 1,
+   "fc": 1
+  }
+ ]
+}

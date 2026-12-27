@@ -1,0 +1,9 @@
+file      : outlayout/global-metadata.dec2.dat
+size      : 34046408
+sanity    : 0xFAB11BAF ok, version=27
+sections  : 31, gaps=0, last_end=0x20781C8 (file=0x20781C8)
+last sec ends at EOF: True
+types     : 33716
+methods   : 225045 (sum method_count=219786513, MISMATCH)
+fields    : 267419 (sum field_count=219841435, MISMATCH)
+method token monotonic: breaks=925
