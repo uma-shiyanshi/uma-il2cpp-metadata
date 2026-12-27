@@ -73,12 +73,32 @@ for i in range(mn):
     if t < prev: bad += 1
     prev = t
 R['verify']['method_token0x14_breaks'] = bad
+# 垃圾行过滤验证：name 指针须落在 string 段内
+strsz = secs[2][1]
+valid = garb = sm = sf = 0
+mc_bad = []
+for i in range(tn):
+    b = toff + i*TS
+    nm = struct.unpack_from('<I', d, b)[0]
+    mc = struct.unpack_from('<H', d, b+0x40)[0]
+    fc = struct.unpack_from('<H', d, b+0x44)[0]
+    if nm < strsz:
+        valid += 1; sm += mc; sf += fc
+    else:
+        garb += 1
+        if len(mc_bad) < 10: mc_bad.append(i)
+R['valid_type_rows'] = valid; R['garbage_type_rows'] = garb
+R['sum_mc_valid'] = sm; R['sum_fc_valid'] = sf
+R['valid_match_methods'] = (sm == mn); R['valid_match_fields'] = (sf == fn)
+R['garbage_row_sample'] = mc_bad
 json.dump(R, open('outlayout/persection.json', 'w'), ensure_ascii=False, indent=1)
 L = ['# 国服 2.6.0 metadata 逐段解密（自动生成）', '',
      f"- 头密钥 {R['header_key']}",
      f"- 验证: types={tn} methods={mn} fields={fn}",
      f"- Σmethod_count={sum_m} (匹配={sum_m==mn})  Σfield_count={sum_f} (匹配={sum_f==fn})",
      f"- method token@0x14 断裂={bad}",
+     f"- 有效type行={valid} 垃圾行={garb}  Σmc(有效)={sm} 匹配methods={sm==mn}  Σfc(有效)={sf} 匹配fields={sf==fn}",
+     f"- 垃圾行样本 {mc_bad}",
      f"- type 行样本: {json.dumps(R['type_row_samples'], ensure_ascii=False)}", '',
      '## 逐段密钥', '| 段 | key | zeros_id | zeros_xor66 |', '|---|---|---|---|']
 for n, v in R['sections'].items():
