@@ -12,8 +12,8 @@ o1b = "for (int i = 0; i < genericContainer.type_argc; i++)"
 n1b = "for (int i = 0; i < System.Math.Min(genericContainer.type_argc, 1024); i++)"
 assert o1b in s, 'patch1b anchor'
 s = s.replace(o1b, n1b)
-o2 = "                var genericContainer = metadata.genericContainers[typeDef.genericContainerIndex];"
-n2 = "                if (typeDef.genericContainerIndex < 0 || typeDef.genericContainerIndex >= metadata.genericContainers.Length) return prefix + typeName;\n                var genericContainer = metadata.genericContainers[typeDef.genericContainerIndex];"
+o2 = "                    var genericContainer = metadata.genericContainers[typeDef.genericContainerIndex];\n                    typeName += GetGenericContainerParams(genericContainer);"
+n2 = "                    if (typeDef.genericContainerIndex < 0 || typeDef.genericContainerIndex >= metadata.genericContainers.Length) return prefix + typeName;\n                    var genericContainer = metadata.genericContainers[typeDef.genericContainerIndex];\n                    typeName += GetGenericContainerParams(genericContainer);"
 assert o2 in s, 'patch2 anchor'
 s = s.replace(o2, n2)
 open(ex, 'w', encoding='utf-8').write(s)
