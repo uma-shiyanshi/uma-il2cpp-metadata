@@ -1,0 +1,125 @@
+===== Il2CppExecutor.cs 160-215 =====
+            else if (addNamespace)
+            {
+                var @namespace = metadata.GetStringFromIndex(typeDef.namespaceIndex);
+                if (@namespace != "")
+                {
+                    prefix = @namespace + ".";
+                }
+            }
+            var typeName = metadata.GetStringFromIndex(typeDef.nameIndex);
+            if (typeDef.genericContainerIndex >= 0)
+            {
+                var index = typeName.IndexOf("`");
+                if (index != -1)
+                {
+                    typeName = typeName[..index];
+                }
+                if (genericParameter)
+                {
+                    var genericContainer = metadata.genericContainers[typeDef.genericContainerIndex];
+                    typeName += GetGenericContainerParams(genericContainer);
+                }
+            }
+            return prefix + typeName;
+        }
+
+        public string GetGenericInstParams(Il2CppGenericInst genericInst)
+        {
+            var genericParameterNames = new List<string>();
+            var pointers = il2Cpp.MapVATR<ulong>(genericInst.type_argv, genericInst.type_argc);
+            for (int i = 0; i < genericInst.type_argc; i++)
+            {
+                var il2CppType = il2Cpp.GetIl2CppType(pointers[i]);
+                genericParameterNames.Add(GetTypeName(il2CppType, false, false));
+            }
+            return $"<{string.Join(", ", genericParameterNames)}>";
+        }
+
+        public string GetGenericContainerParams(Il2CppGenericContainer genericContainer)
+        {
+            var genericParameterNames = new List<string>();
+            for (int i = 0; i < genericContainer.type_argc; i++)
+            {
+                var genericParameterIndex = genericContainer.genericParameterStart + i;
+                var genericParameter = metadata.genericParameters[genericParameterIndex];
+                genericParameterNames.Add(metadata.GetStringFromIndex(genericParameter.nameIndex));
+            }
+            return $"<{string.Join(", ", genericParameterNames)}>";
+        }
+
+        public (string, string) GetMethodSpecName(Il2CppMethodSpec methodSpec, bool addNamespace = false)
+        {
+            if ((uint)methodSpec.methodDefinitionIndex >= (uint)metadata.methodDefs.Length)
+                return ("<INVALID-TYPE>", "<INVALID-METHOD>");
+            var methodDef = metadata.methodDefs[methodSpec.methodDefinitionIndex];
+            if (methodDef.declaringType < 0 || methodDef.declaringType >= metadata.typeDefs.Length)
+                return ("<INVALID-TYPE>", "<INVALID-METHOD>");
+===== StructGenerator.cs 40-60 =====
+        }
+
+        public void WriteScript(string outputDir)
+        {
+            var json = new ScriptJson();
+            // 生成唯一名称
+            for (var imageIndex = 0; imageIndex < metadata.imageDefs.Length; imageIndex++)
+            {
+                var imageDef = metadata.imageDefs[imageIndex];
+                var imageName = metadata.GetStringFromIndex(imageDef.nameIndex);
+                var typeEnd = imageDef.typeStart + imageDef.typeCount;
+                for (int typeIndex = imageDef.typeStart; typeIndex < typeEnd; typeIndex++)
+                {
+                    var typeDef = metadata.typeDefs[typeIndex];
+                    typeDefImageNames.Add(typeDef, imageName);
+                    CreateStructNameDic(typeDef);
+                }
+            }
+            // 生成后面处理泛型实例要用到的字典
+            foreach (var il2CppType in il2Cpp.types.Where(x => x.type == Il2CppTypeEnum.IL2CPP_TYPE_GENERICINST))
+            {
+===== StructGenerator.cs 985-1005 =====
+                    var genericClass = il2Cpp.MapVATR<Il2CppGenericClass>(il2CppType.data.generic_class);
+                    return executor.GetGenericClassTypeDefinition(genericClass);
+                default:
+                    throw new NotSupportedException();
+            }
+        }
+
+        private void CreateStructNameDic(Il2CppTypeDefinition typeDef)
+        {
+            var typeName = executor.GetTypeDefName(typeDef, true, true);
+            var typeStructName = FixName(typeName);
+            var uniqueName = GetUniqueName(typeStructName);
+            structNameDic.Add(typeDef, uniqueName);
+        }
+
+        private string GetUniqueName(string name)
+        {
+            var fixName = name;
+            int i = 1;
+            while (!structNameHashSet.Add(fixName))
+            {
+===== Program.cs 255-275 =====
+        {
+            Console.WriteLine("Dumping...");
+            var executor = new Il2CppExecutor(metadata, il2Cpp);
+            var decompiler = new Il2CppDecompiler(executor);
+            decompiler.Decompile(config, outputDir);
+            Console.WriteLine("Done!");
+            if (config.GenerateStruct)
+            {
+                Console.WriteLine("Generate struct...");
+                var scriptGenerator = new StructGenerator(executor);
+                scriptGenerator.WriteScript(outputDir);
+                Console.WriteLine("Done!");
+            }
+            if (config.GenerateDummyDll)
+            {
+                Console.WriteLine("Generate dummy dll...");
+                DummyAssemblyExporter.Export(executor, outputDir, config.DummyDllAddToken);
+                Console.WriteLine("Done!");
+            }
+        }
+    }
+===== csproj TFM =====
+    <TargetFrameworks>net6.0;net7.0</TargetFrameworks>
