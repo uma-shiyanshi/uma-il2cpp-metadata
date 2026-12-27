@@ -1,0 +1,38 @@
+name: cn260-persection
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cn260-persection.yml', 'tools/cn260_persection.py']
+permissions:
+  contents: write
+defaults:
+  run:
+    shell: bash
+jobs:
+  ps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: per-section decrypt
+        run: |
+          set -euo pipefail
+          mkdir -p outlayout
+          python3 tools/cn260_persection.py | tee persection.log
+          echo "=== 用修正解析器自检 dec2 ==="
+          python3 tools/parse_metadata.py outlayout/global-metadata.dec2.dat --check 2>&1 | tee parse2.log || true
+      - name: commit
+        if: always()
+        run: |
+          git config user.name "cn-ci" && git config user.email "ci@users.noreply.github.com"
+          mkdir -p metadata-20261227
+          cp outlayout/persection.json outlayout/PERSECTION.md persection.log parse2.log metadata-20261227/ 2>/dev/null || true
+          cp outlayout/global-metadata.dec2.dat metadata-20261227/global-metadata.dec2.dat 2>/dev/null || true
+          git add metadata-20261227 2>/dev/null || true
+          git diff --cached --quiet || (git commit -q -m "cn260: metadata 逐段选择性解密重建+自检" && git pull --rebase origin main && git push)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cn260-persection
+          path: outlayout/
