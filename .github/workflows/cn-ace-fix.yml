@@ -1,0 +1,70 @@
+name: cn-ace-fix
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cn-ace-fix.yml']
+permissions:
+  contents: write
+defaults:
+  run:
+    shell: bash
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: get ace pack
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p dl pack
+          gh release download v0.15.0-cn-restore -p 'cn-hachimi-ace-pack.tar.gz' -D dl
+          tar -xzf dl/cn-hachimi-ace-pack.tar.gz -C pack
+          echo "--- pack 内容 ---"; find pack -type f | head -40
+      - name: diagnose + fix imports
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq patchelf >/dev/null
+          SO=$(find pack -name 'libhachimi-cn-ace*.so' | head -1)
+          [ -z "$SO" ] && SO=$(find pack -name '*.so' | head -1)
+          echo "目标 so: $SO ($(stat -c%s "$SO") B)" | tee ace-fix.log
+          {
+            echo "=== 修复前 DT_NEEDED ==="; readelf -d "$SO" | grep -E 'NEEDED|SONAME'
+            echo "=== 未定义符号 UND ==="; readelf --dyn-syms -W "$SO" | awk '$7=="UND"{print $8}' | sed 's/@.*//' | sort -u | tee ace_und.txt
+            echo "=== C++ 运行时符号 ==="; grep -E '_Znwm|_Znam|_ZdlPv|_ZdaPv|__cxa|_Unwind|_ZSt|__gxx' ace_und.txt || echo "(无)"
+          } 2>&1 | tee -a ace-fix.log
+          # 补依赖：libc++_shared（C++ 运行时）+ 常见系统库（若缺）
+          for LIB in libc++_shared.so liblog.so libdl.so; do
+            if ! readelf -d "$SO" | grep -q "$LIB"; then
+              patchelf --add-needed "$LIB" "$SO" && echo "已补 DT_NEEDED $LIB" | tee -a ace-fix.log
+            fi
+          done
+          echo "=== 修复后 DT_NEEDED ===" | tee -a ace-fix.log
+          readelf -d "$SO" | grep NEEDED | tee -a ace-fix.log
+          echo "=== 修复后仍 UND 的 C++ 符号（应由 libc++_shared 提供）===" | tee -a ace-fix.log
+          readelf --dyn-syms -W "$SO" | awk '$7=="UND"{print $8}' | grep -E '_Znwm|_ZdlPv|__cxa' | tee -a ace-fix.log || true
+          mkdir -p fixed
+          cp "$SO" fixed/libhachimi-cn-ace-imports-fixed.so
+          echo "输出: fixed/libhachimi-cn-ace-imports-fixed.so ($(stat -c%s fixed/libhachimi-cn-ace-imports-fixed.so) B)" | tee -a ace-fix.log
+          echo "sha256: $(sha256sum fixed/libhachimi-cn-ace-imports-fixed.so | cut -d' ' -f1)" | tee -a ace-fix.log
+      - name: commit
+        if: always()
+        run: |
+          git config user.name "cn-ci" && git config user.email "ci@users.noreply.github.com"
+          mkdir -p cn-restore
+          cp ace-fix.log ace_und.txt cn-restore/ 2>/dev/null || true
+          cp fixed/libhachimi-cn-ace-imports-fixed.so cn-restore/ 2>/dev/null || true
+          git add cn-restore/ace-fix.log cn-restore/ace_und.txt cn-restore/libhachimi-cn-ace-imports-fixed.so 2>/dev/null || true
+          git diff --cached --quiet || (git commit -q -m "cn-ace: libhachimi-cn-ace 补导入符号(DT_NEEDED libc++_shared 等)" && git pull --rebase origin main && git push)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: libhachimi-cn-ace-imports-fixed
+          path: |
+            fixed/libhachimi-cn-ace-imports-fixed.so
+            ace-fix.log
+          retention-days: 30
+          compression-level: 0
