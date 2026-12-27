@@ -53,19 +53,41 @@ V['code_range'] = [hex(lo), hex(hi)]
 V['code_sections'] = [(s['name'], hex(s['off']), s['size']) for s in code]
 
 KEY = 0xD4
-segs = []; before = []; after = []
-p = lo & ~0xFFFF
-while p + 0x5F50 <= hi and p + 0x5F50 <= len(so):
-    ro = p + 0x2050
-    raw = bytes(so[ro:ro+0x100])
+# 2.6.0 区间相对段基址对齐（也兼容绝对页对齐）；两种都扫，去重合并后一次性解密
+cand = {}
+def probe(ro):
+    if ro < 0 or ro + 0x200 > len(so): return
+    raw = bytes(so[ro:ro+0x200])
     x = bytes(c ^ KEY for c in raw)
     sr, sx = arm_score(raw), arm_score(x)
-    if sx > 0.5 and sx > sr + 0.15:
-        for i in range(ro, p + 0x5F50):
-            so[i] ^= KEY
-        segs.append((p, ro, p+0x5F50))
-        before.append(sr); after.append(sx)
-    p += 0x10000
+    if sx > 0.5 and sx > sr + 0.1:
+        cand[(ro, ro + (0x5F50-0x2050))] = (sr, sx)
+for sec in code:
+    base = sec['off']; size = sec['size']
+    # 段基址相对对齐
+    for k in range(0, size//0x10000 + 1):
+        probe(base + k*0x10000 + 0x2050)
+    # 绝对页对齐
+    p = base & ~0xFFFF
+    while p < base + size:
+        if base <= p + 0x2050 < base + size:
+            probe(p + 0x2050)
+        p += 0x10000
+# 合并重叠区间
+regions = sorted(cand.keys())
+merged = []
+for a, b in regions:
+    if merged and a <= merged[-1][1]:
+        merged[-1] = (merged[-1][0], max(merged[-1][1], b))
+    else:
+        merged.append((a, b))
+segs = []; before = []; after = []
+for a, b in merged:
+    sr, sx = cand.get((a, a+(0x5F50-0x2050)), (None, None))
+    for i in range(a, min(b, len(so))):
+        so[i] ^= KEY
+    segs.append((a - 0x2050, a, b))
+    if sr is not None: before.append(sr); after.append(sx)
 V['decrypted_segments'] = len(segs)
 V['seg_first'] = [(hex(a), hex(b), hex(c)) for a, b, c in segs[:5]]
 V['seg_last'] = [(hex(a), hex(b), hex(c)) for a, b, c in segs[-3:]]
