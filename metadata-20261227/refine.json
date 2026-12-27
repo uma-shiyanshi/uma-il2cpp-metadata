@@ -1,0 +1,224 @@
+{
+ "types": 33716,
+ "methods": 225045,
+ "fields": 267419,
+ "string_size": 9963244,
+ "orphan_methods": 56085,
+ "sum_true_mc": 168960,
+ "garbage_count": 8379,
+ "garbage_runs": [
+  [
+   524,
+   710
+  ],
+  [
+   1269,
+   1454
+  ],
+  [
+   2014,
+   2199
+  ],
+  [
+   2759,
+   2944
+  ],
+  [
+   3503,
+   3688
+  ],
+  [
+   4248,
+   4433
+  ],
+  [
+   4993,
+   5178
+  ],
+  [
+   5737,
+   5923
+  ],
+  [
+   6482,
+   6667
+  ],
+  [
+   7227,
+   7412
+  ],
+  [
+   7972,
+   8157
+  ],
+  [
+   8716,
+   8902
+  ],
+  [
+   9461,
+   9646
+  ],
+  [
+   10206,
+   10391
+  ],
+  [
+   10951,
+   11136
+  ],
+  [
+   11695,
+   11880
+  ],
+  [
+   12440,
+   12625
+  ],
+  [
+   13185,
+   13370
+  ],
+  [
+   13929,
+   14115
+  ],
+  [
+   14674,
+   14859
+  ]
+ ],
+ "garbage_runs_count": 45,
+ "mc_offset_ranking": [
+  {
+   "off": "0x40",
+   "match": 19643,
+   "of": 25337
+  },
+  {
+   "off": "0x52",
+   "match": 8323,
+   "of": 25337
+  },
+  {
+   "off": "0x46",
+   "match": 8308,
+   "of": 25337
+  },
+  {
+   "off": "0x12",
+   "match": 8123,
+   "of": 25337
+  },
+  {
+   "off": "0x48",
+   "match": 7925,
+   "of": 25337
+  },
+  {
+   "off": "0x4c",
+   "match": 7077,
+   "of": 25337
+  },
+  {
+   "off": "0x42",
+   "match": 6881,
+   "of": 25337
+  },
+  {
+   "off": "0x16",
+   "match": 6797,
+   "of": 25337
+  }
+ ],
+ "mc_offset_best": "0x40",
+ "mc_best_match": 19643,
+ "fc_offset_candidates": [
+  {
+   "off": "0x16",
+   "sum_clean": 322409
+  },
+  {
+   "off": "0x6",
+   "sum_clean": 407074
+  },
+  {
+   "off": "0xa",
+   "sum_clean": 113699
+  },
+  {
+   "off": "0x1e",
+   "sum_clean": 777410
+  },
+  {
+   "off": "0x2",
+   "sum_clean": 837321
+  },
+  {
+   "off": "0x42",
+   "sum_clean": 862449
+  },
+  {
+   "off": "0x46",
+   "sum_clean": 943877
+  },
+  {
+   "off": "0x48",
+   "sum_clean": 956166
+  }
+ ],
+ "sum_mc_clean_at_best": 1011241,
+ "sum_mc_garb_true": 38351,
+ "sum_mc_clean_plus_garbtrue": 1049592,
+ "match_methods": false,
+ "clean_row_samples": [
+  {
+   "t": 0,
+   "name": 42,
+   "mc_read": 0,
+   "mc_true": 0
+  },
+  {
+   "t": 1,
+   "name": 51,
+   "mc_read": 2,
+   "mc_true": 0
+  },
+  {
+   "t": 2,
+   "name": 79,
+   "mc_read": 2,
+   "mc_true": 0
+  },
+  {
+   "t": 3,
+   "name": 110,
+   "mc_read": 7,
+   "mc_true": 0
+  },
+  {
+   "t": 4,
+   "name": 303,
+   "mc_read": 7,
+   "mc_true": 0
+  },
+  {
+   "t": 5,
+   "name": 414,
+   "mc_read": 1,
+   "mc_true": 0
+  },
+  {
+   "t": 6,
+   "name": 465,
+   "mc_read": 5,
+   "mc_true": 0
+  },
+  {
+   "t": 7,
+   "name": 584,
+   "mc_read": 4,
+   "mc_true": 0
+  }
+ ]
+}
