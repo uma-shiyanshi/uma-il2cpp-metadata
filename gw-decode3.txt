@@ -1,102 +1,104 @@
-workflow started Thu Nov 12 04:04:05 UTC 2026
+workflow started Sun Dec 27 00:49:25 UTC 2026
 ########## https://l2-prod-bili-gs-uma.bilibiligame.net/
 --- 状态与大小 ---
 HTTP/1.1 200 OK
-Date: Thu, 12 Nov 2026 04:04:06 GMT
+Date: Sun, 27 Dec 2026 00:49:27 GMT
 Content-Type: application/x-msgpack; charset=utf-8
 Server: openresty
-via: CHN-HElangfang-AREACUCC1-CACHE8[129],CHN-HElangfang-AREACUCC1-CACHE56[106,TCP_MISS,111],CHN-HElangfang-GLOBAL6-CACHE55[82],CHN-HElangfang-GLOBAL6-CACHE13[75,TCP_MISS,81],CHN-SH-GLOBAL4-CACHE38[30],CHN-SH-GLOBAL4-CACHE78[25,TCP_MISS,27]
+via: CHN-HEshijiazhuang-AREACUCC1-CACHE22[99],CHN-HEshijiazhuang-AREACUCC1-CACHE37[93,TCP_MISS,95],CHN-HElangfang-GLOBAL6-CACHE136[75],CHN-HElangfang-GLOBAL6-CACHE95[72,TCP_MISS,74],CHN-SH-GLOBAL4-CACHE127[26],CHN-SH-GLOBAL4-CACHE152[22,TCP_MISS,23]
 size=220
 --- body hex ---
- 49 41 41 41 41 41 44 35 41 4c 55 74 61 69 78 30
- 6a 75 44 71 4f 71 51 65 66 6a 35 4e 47 6d 41 35
- 52 6b 6a 56 74 46 56 50 78 53 59 55 59 43 43 54
+ 49 41 41 41 41 41 44 6f 4a 6b 50 62 71 4b 65 64
+ 79 58 5a 74 63 56 69 43 47 67 71 73 7a 7a 31 31
+ 38 6b 79 58 61 52 41 6b 65 75 4d 77 39 4b 31 2b
  7a 48 76 41 6f 30 63 39 67 68 41 68 4f 77 79 2b
  56 4e 39 44 75 76 56 2f 44 71 6c 56 33 6c 77 6d
  62 72 51 79 43 6d 77 36 2b 59 71 47 46 63 45 34
  2b 51 67 6f 62 46 70 4f 71 33 72 50 39 62 6a 6e
- 6a 48 65 71 32 4f 35 54 6c 39 74 6d 54 35 7a 55
- 72 79 48 4d 31 55 42 30 52 49 4c 64 74 6d 78 30
- 54 75 63 6d 48 55 54 6a 30 2b 47 4a 51 71 45 46
- 6e 44 44 50 4a 67 66 42 68 49 33 55 43 4c 4a 56
- 2b 50 4b 45 43 75 54 48 6e 45 37 48 77 35 6f 64
- 78 38 59 31 2b 69 6a 30 74 57 70 2f 5a 68 46 49
- 44 69 44 39 35 4b 73 6c 31 7a 49 3d
+ 64 67 69 4c 32 38 55 38 38 47 34 71 4e 69 69 61
+ 39 52 6f 7a 36 51 6e 4c 32 77 6e 48 4a 66 6a 53
+ 36 31 52 4b 37 34 75 75 55 41 4f 6e 75 6a 4d 33
+ 32 70 37 43 72 69 30 6c 7a 59 7a 62 66 42 64 6b
+ 6b 74 6e 61 4e 39 4b 71 32 64 54 70 6a 71 65 4b
+ 2b 7a 62 72 55 52 33 70 77 5a 59 6f 73 66 61 6a
+ 34 7a 2b 4e 76 35 45 52 59 43 38 3d
 --- body ascii ---
-IAAAAAD5ALUtaix0juDqOqQefj5NGmA5RkjVtFVPxSYUYCCTzHvAo0c9ghAhOwy+VN9DuvV/DqlV3lwmbrQyCmw6+YqGFcE4+QgobFpOq3rP9bjnjHeq2O5Tl9tmT5zUryHM1UB0RILdtmx0TucmHUTj0+GJQqEFnDDPJgfBhI3UCLJV+PKECuTHnE7Hw5odx8Y1+ij0tWp/ZhFIDiD95Ksl1zI=
+IAAAAADoJkPbqKedyXZtcViCGgqszz118kyXaRAkeuMw9K1+zHvAo0c9ghAhOwy+VN9DuvV/DqlV3lwmbrQyCmw6+YqGFcE4+QgobFpOq3rP9bjndgiL28U88G4qNiia9Roz6QnL2wnHJfjS61RK74uuUAOnujM32p7Cri0lzYzbfBdkktnaN9Kq2dTpjqeK+zbrUR3pwZYosfaj4z+Nv5ERYC8=
 ########## https://l2-prod-bili-gs-uma.bilibiligame.net/resources/Manifest/Android/manifest.json
 --- 状态与大小 ---
 HTTP/1.1 200 OK
-Date: Thu, 12 Nov 2026 04:04:08 GMT
+Date: Sun, 27 Dec 2026 00:49:28 GMT
 Content-Type: application/x-msgpack; charset=utf-8
 Server: openresty
-via: CHN-HEshijiazhuang-AREACUCC1-CACHE42[138],CHN-HEshijiazhuang-AREACUCC1-CACHE31[111,TCP_MISS,134],CHN-HElangfang-GLOBAL6-CACHE6[93],CHN-HElangfang-GLOBAL6-CACHE49[79,TCP_MISS,85],CHN-SH-GLOBAL4-CACHE121[34],CHN-SH-GLOBAL4-CACHE158[27,TCP_MISS,30]
+via: CHN-HEshijiazhuang-AREACUCC1-CACHE35[74],CHN-HEshijiazhuang-AREACUCC1-CACHE38[68,TCP_MISS,71],CHN-HElangfang-GLOBAL6-CACHE18[51],CHN-HElangfang-GLOBAL6-CACHE140[43,TCP_MISS,46],CHN-SH-GLOBAL4-CACHE99[21],CHN-SH-GLOBAL4-CACHE122[20,TCP_MISS,21]
 size=220
 --- body hex ---
- 49 41 41 41 41 41 42 2b 63 4d 4d 55 71 50 41 7a
- 75 6d 79 79 51 33 42 48 6f 4b 39 66 48 32 49 39
- 43 54 31 38 75 49 6b 78 68 65 56 78 4a 45 67 58
+ 49 41 41 41 41 41 43 46 76 78 53 51 4e 4b 64 65
+ 32 33 46 4c 75 6d 66 37 50 51 50 66 73 37 66 4b
+ 74 54 6f 4d 72 71 50 50 54 71 75 44 51 7a 54 6d
  7a 48 76 41 6f 30 63 39 67 68 41 68 4f 77 79 2b
  56 4e 39 44 75 76 56 2f 44 71 6c 56 33 6c 77 6d
  62 72 51 79 43 6d 77 36 2b 59 71 47 46 63 45 34
  2b 51 67 6f 62 46 70 4f 71 33 72 50 39 62 6a 6e
- 59 33 71 44 69 59 52 33 30 31 41 34 68 67 34 69
- 71 31 52 50 62 65 47 6d 38 33 6d 45 47 4b 69 4c
- 4f 4e 31 4c 75 4f 35 4b 33 6b 47 4d 43 6f 57 46
- 32 74 4f 5a 77 6c 4d 62 30 6d 4f 57 42 33 58 6f
- 75 68 71 38 5a 58 4f 4b 59 71 2f 63 6f 72 58 2f
- 42 72 68 45 37 49 57 6b 42 71 47 2f 71 55 51 6a
- 71 65 65 4f 47 70 30 67 62 45 73 3d
+ 6c 49 72 49 45 4a 2b 64 67 6b 30 2b 6b 58 45 79
+ 37 5a 70 2b 32 65 68 46 62 35 69 73 44 48 6b 63
+ 50 2b 41 75 30 6c 6a 51 62 63 33 72 79 2f 74 77
+ 35 55 74 46 2f 61 77 63 72 50 45 41 73 30 39 55
+ 2f 49 35 5a 62 42 53 62 30 4a 31 58 62 39 39 72
+ 54 6e 49 4e 51 50 57 65 5a 4e 46 63 70 79 30 64
+ 79 4e 34 51 35 6e 43 79 41 42 6b 3d
 --- body ascii ---
-IAAAAAB+cMMUqPAzumyyQ3BHoK9fH2I9CT18uIkxheVxJEgXzHvAo0c9ghAhOwy+VN9DuvV/DqlV3lwmbrQyCmw6+YqGFcE4+QgobFpOq3rP9bjnY3qDiYR301A4hg4iq1RPbeGm83mEGKiLON1LuO5K3kGMCoWF2tOZwlMb0mOWB3Xouhq8ZXOKYq/corX/BrhE7IWkBqG/qUQjqeeOGp0gbEs=
+IAAAAACFvxSQNKde23FLumf7PQPfs7fKtToMrqPPTquDQzTmzHvAo0c9ghAhOwy+VN9DuvV/DqlV3lwmbrQyCmw6+YqGFcE4+QgobFpOq3rP9bjnlIrIEJ+dgk0+kXEy7Zp+2ehFb5isDHkcP+Au0ljQbc3ry/tw5UtF/awcrPEAs09U/I5ZbBSb0J1Xb99rTnINQPWeZNFcpy0dyN4Q5nCyABk=
 ########## https://l1-prod-bili-gs-uma.bilibiligame.net/
 --- 状态与大小 ---
 HTTP/1.1 200 OK
 Server: Tengine
 Content-Type: application/x-msgpack; charset=utf-8
-Date: Thu, 12 Nov 2026 04:04:08 GMT
-Via: ens-cache11.l2us5[427,427,200-0,M], ens-cache11.l2us5[428,0], ens-cache22.us37[432,432,200-0,M], ens-cache3.us37[434,0]
+Content-Length: 220
+Date: Sun, 27 Dec 2026 00:49:29 GMT
+Via: ens-cache20.l2us3[479,479,200-0,M], ens-cache30.l2us3[480,0], ens-cache22.us37[495,495,200-0,M], ens-cache16.us37[499,0]
 size=220
 --- body hex ---
- 49 41 41 41 41 41 44 53 64 53 37 31 64 73 7a 43
- 4b 36 54 35 2b 6a 67 66 52 67 30 6d 6f 32 76 6a
- 6e 58 6f 47 2f 4f 37 4d 56 30 66 69 4d 52 30 5a
+ 49 41 41 41 41 41 42 65 50 49 47 67 57 63 64 71
+ 6f 71 75 51 2b 58 66 62 6e 39 33 4e 53 54 50 31
+ 6a 34 6e 33 65 65 64 47 4e 4d 74 6d 51 47 30 44
  7a 48 76 41 6f 30 63 39 67 68 41 68 4f 77 79 2b
  56 4e 39 44 75 76 56 2f 44 71 6c 56 33 6c 77 6d
  62 72 51 79 43 6d 77 36 2b 59 71 47 46 63 45 34
  2b 51 67 6f 62 46 70 4f 71 33 72 50 39 62 6a 6e
- 78 6d 78 2b 52 70 6c 6e 52 78 4f 75 49 4c 4f 4f
- 78 4b 49 79 73 61 32 46 46 54 70 77 41 58 49 35
- 73 72 79 72 30 51 72 35 32 42 49 34 49 45 35 76
- 65 76 35 37 4f 6a 47 35 61 71 35 57 2b 73 49 66
- 6e 6e 71 61 2b 42 4c 54 43 6e 73 4d 63 4d 45 4c
- 31 38 6f 63 44 4b 6e 52 7a 32 41 34 57 51 47 6f
- 6e 51 75 35 43 44 42 70 65 6c 45 3d
+ 4f 36 74 66 56 64 58 36 44 34 32 37 4d 50 51 75
+ 4b 69 61 63 62 72 37 63 79 56 64 52 71 76 2b 6e
+ 6a 43 69 42 4c 4f 57 32 34 6b 4c 6d 51 61 6e 6b
+ 69 48 31 77 6d 74 54 41 6a 32 38 59 4b 6f 59 31
+ 71 2b 6f 52 57 71 4b 67 39 51 53 53 47 72 78 59
+ 72 69 42 68 78 7a 7a 39 76 59 5a 58 73 38 4f 51
+ 59 46 6e 4f 78 4a 70 47 55 6c 6f 3d
 --- body ascii ---
-IAAAAADSdS71dszCK6T5+jgfRg0mo2vjnXoG/O7MV0fiMR0ZzHvAo0c9ghAhOwy+VN9DuvV/DqlV3lwmbrQyCmw6+YqGFcE4+QgobFpOq3rP9bjnxmx+RplnRxOuILOOxKIysa2FFTpwAXI5sryr0Qr52BI4IE5vev57OjG5aq5W+sIfnnqa+BLTCnsMcMEL18ocDKnRz2A4WQGonQu5CDBpelE=
+IAAAAABePIGgWcdqoquQ+Xfbn93NSTP1j4n3eedGNMtmQG0DzHvAo0c9ghAhOwy+VN9DuvV/DqlV3lwmbrQyCmw6+YqGFcE4+QgobFpOq3rP9bjnO6tfVdX6D427MPQuKiacbr7cyVdRqv+njCiBLOW24kLmQankiH1wmtTAj28YKoY1q+oRWqKg9QSSGrxYriBhxzz9vYZXs8OQYFnOxJpGUlo=
 ########## https://l1-prod-bili-gs-uma.bilibiligame.net/resources/Manifest/Android/manifest.json
 --- 状态与大小 ---
 HTTP/1.1 200 OK
 Server: Tengine
 Content-Type: application/x-msgpack; charset=utf-8
-Date: Thu, 12 Nov 2026 04:04:09 GMT
-Via: ens-cache35.l2us5[427,426,200-0,M], ens-cache8.l2us5[428,0], ens-cache18.us37[631,630,200-0,M], ens-cache21.us37[632,0]
+Content-Length: 220
+Date: Sun, 27 Dec 2026 00:49:30 GMT
+Via: ens-cache22.l2us3[433,432,200-0,M], ens-cache16.l2us3[439,0], ens-cache18.us37[576,576,200-0,M], ens-cache5.us37[622,0]
 size=220
 --- body hex ---
- 49 41 41 41 41 41 43 50 75 4e 64 4b 46 4d 65 48
- 61 45 6d 6e 78 73 45 69 36 61 69 62 32 42 2b 42
- 59 59 70 69 76 58 75 79 30 46 4f 5a 79 39 74 47
+ 49 41 41 41 41 41 43 71 4d 59 68 30 53 48 52 54
+ 74 4a 45 76 70 64 39 38 35 76 77 54 74 69 49 37
+ 78 36 64 43 7a 67 6f 71 6b 58 48 2b 66 32 31 33
  7a 48 76 41 6f 30 63 39 67 68 41 68 4f 77 79 2b
  56 4e 39 44 75 76 56 2f 44 71 6c 56 33 6c 77 6d
  62 72 51 79 43 6d 77 36 2b 59 71 47 46 63 45 34
  2b 51 67 6f 62 46 70 4f 71 33 72 50 39 62 6a 6e
- 78 74 68 61 33 46 4d 33 33 76 6f 4d 48 53 53 37
- 4e 53 71 52 63 75 6f 6d 64 48 4d 50 4d 6b 50 41
- 32 42 57 37 43 76 42 6c 69 45 37 43 50 35 6b 51
- 56 43 6e 59 64 35 77 78 49 33 72 2f 4d 4a 4b 75
- 65 7a 59 63 4b 50 4f 59 2b 64 4a 76 5a 4d 47 75
- 70 4f 76 79 33 73 64 61 46 4a 4c 61 6f 79 39 34
- 65 46 67 42 63 59 62 32 78 2b 67 3d
+ 72 62 65 66 53 5a 70 71 4c 6e 46 30 42 43 4b 7a
+ 6d 4f 2f 4f 34 6a 34 62 57 50 77 2b 6d 36 74 47
+ 6c 49 54 77 66 69 56 30 2f 51 36 32 33 50 75 43
+ 55 44 52 75 51 31 58 38 63 6e 6a 4c 4e 4a 57 74
+ 61 5a 46 4f 4f 71 33 57 5a 30 33 68 5a 75 51 73
+ 50 76 76 37 75 51 39 2b 76 61 58 6b 31 61 61 67
+ 66 6a 39 31 54 69 45 39 7a 55 38 3d
 --- body ascii ---
-IAAAAACPuNdKFMeHaEmnxsEi6aib2B+BYYpivXuy0FOZy9tGzHvAo0c9ghAhOwy+VN9DuvV/DqlV3lwmbrQyCmw6+YqGFcE4+QgobFpOq3rP9bjnxtha3FM33voMHSS7NSqRcuomdHMPMkPA2BW7CvBliE7CP5kQVCnYd5wxI3r/MJKuezYcKPOY+dJvZMGupOvy3sdaFJLaoy94eFgBcYb2x+g=
-=== done Thu Nov 12 04:04:09 UTC 2026 ===
+IAAAAACqMYh0SHRTtJEvpd985vwTtiI7x6dCzgoqkXH+f213zHvAo0c9ghAhOwy+VN9DuvV/DqlV3lwmbrQyCmw6+YqGFcE4+QgobFpOq3rP9bjnrbefSZpqLnF0BCKzmO/O4j4bWPw+m6tGlITwfiV0/Q623PuCUDRuQ1X8cnjLNJWtaZFOOq3WZ03hZuQsPvv7uQ9+vaXk1aagfj91TiE9zU8=
+=== done Sun Dec 27 00:49:30 UTC 2026 ===
