@@ -1,0 +1,29 @@
+name: cn260-mc
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cn260-mc.yml', 'tools/cn260_mc.py']
+permissions: {contents: write}
+defaults: {run: {shell: bash}}
+jobs:
+  mc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail
+          mkdir -p outlayout
+          python3 tools/cn260_mc.py | tee mc.log
+      - name: commit
+        if: always()
+        run: |
+          git config user.name "cn-ci" && git config user.email "ci@users.noreply.github.com"
+          mkdir -p metadata-20261227
+          cp outlayout/mc.json outlayout/MC.md mc.log metadata-20261227/ 2>/dev/null || true
+          git add metadata-20261227 2>/dev/null || true
+          git diff --cached --quiet || (git commit -q -m "cn260: owners 匹配定 mc 偏移" && git pull --rebase origin main && git push)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: cn260-mc, path: outlayout/}
