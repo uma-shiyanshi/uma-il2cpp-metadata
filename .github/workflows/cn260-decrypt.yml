@@ -27,6 +27,11 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/cn260_analyze.py | tee analyze.log
+      - name: decrypt + verify
+        run: |
+          set -euo pipefail
+          pip install -q capstone
+          python3 tools/cn260_decrypt.py | tee decrypt.log
       - name: commit results + encrypted files
         if: always()
         run: |
@@ -36,9 +41,12 @@ jobs:
           cp out260/REPORT.md out260/analysis.json metadata-20261227/ 2>/dev/null || true
           cp out260/global-metadata.dat metadata-20261227/global-metadata.enc.dat 2>/dev/null || true
           [ -f out260/libil2cpp.so ] && gzip -c out260/libil2cpp.so > metadata-20261227/libil2cpp.so.gz
-          cp analyze.log metadata-20261227/ 2>/dev/null || true
+          cp analyze.log decrypt.log metadata-20261227/ 2>/dev/null || true
+          cp out260/DECRYPT_VERDICT.md out260/decrypt_verify.json out260/code_xorD4_pages.txt metadata-20261227/ 2>/dev/null || true
+          cp out260/global-metadata.dec.dat metadata-20261227/global-metadata.dec.dat 2>/dev/null || true
+          [ -f out260/libil2cpp.dec.so ] && gzip -c out260/libil2cpp.dec.so > metadata-20261227/libil2cpp.dec.so.gz
           git add metadata-20261227 2>/dev/null || true
-          git diff --cached --quiet || (git commit -q -m "cn260: 2.6.0 加密对照分析 + 提取件（metadata/so）" && git push)
+          git diff --cached --quiet || (git commit -q -m "cn260: 2.6.0 解密（metadata XOR66+头还原 / so XOR D4）+ 验证 + 提取件" && git pull --rebase origin main && git push)
           git diff --cached --stat | tail -6
       - uses: actions/upload-artifact@v4
         if: always()
