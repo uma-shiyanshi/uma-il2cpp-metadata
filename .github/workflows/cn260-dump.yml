@@ -29,6 +29,10 @@ jobs:
           gh release download v0.15.0-cn-restore -p 'cn-ildumper-patched-src.tar.gz' -D dl
           tar -xzf dl/cn-ildumper-patched-src.tar.gz -C ild
           find ild -name '*.csproj' | head -5
+      - name: patch dumper (10th)
+        run: |
+          set -euo pipefail
+          python3 tools/cn260_patch_dumper.py
       - name: build dumper
         run: |
           set -euo pipefail
