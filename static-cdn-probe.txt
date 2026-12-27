@@ -14,11 +14,11 @@ code=404 size=646  static.biligame.net/resources/Generic/3U/3UWLSQXVR5UA6RCZ7S4X
 code=404 size=618  static.biligame.net/uma/Android/manifest.json  [HTML document, ASCII text, with CRLF lin]
 code=404 size=624  static.biligame.net/umamusume/Android/manifest.json  [HTML document, ASCII text, with CRLF lin]
 === DNS ===
-47.246.20.201   static.biligame.net.w.kunlungr.com static.biligame.net
-47.246.20.199   static.biligame.net.w.kunlungr.com static.biligame.net
-47.246.20.197   static.biligame.net.w.kunlungr.com static.biligame.net
-47.246.20.203   static.biligame.net.w.kunlungr.com static.biligame.net
-47.246.20.200   static.biligame.net.w.kunlungr.com static.biligame.net
-47.246.20.202   static.biligame.net.w.kunlungr.com static.biligame.net
-47.246.20.198   static.biligame.net.w.kunlungr.com static.biligame.net
-47.246.20.196   static.biligame.net.w.kunlungr.com static.biligame.net
+155.102.176.85  static.biligame.net.w.kunlungr.com static.biligame.net
+155.102.176.82  static.biligame.net.w.kunlungr.com static.biligame.net
+155.102.176.87  static.biligame.net.w.kunlungr.com static.biligame.net
+155.102.176.88  static.biligame.net.w.kunlungr.com static.biligame.net
+155.102.176.81  static.biligame.net.w.kunlungr.com static.biligame.net
+155.102.176.83  static.biligame.net.w.kunlungr.com static.biligame.net
+155.102.176.84  static.biligame.net.w.kunlungr.com static.biligame.net
+155.102.176.86  static.biligame.net.w.kunlungr.com static.biligame.net
