@@ -8,17 +8,17 @@ code=404 size=603  static.biligame.net/umamusume/  [HTML document, ASCII text, w
 code=404 size=598  static.biligame.net/game/  [HTML document, ASCII text, with CRLF lin]
 code=404 size=601  static.biligame.net/android/  [HTML document, ASCII text, with CRLF lin]
 code=404 size=601  static.biligame.net/Android/  [HTML document, ASCII text, with CRLF lin]
-code=404 size=649  static.biligame.net/dl/resources/Generic/3U/3UWLSQXVR5UA6RCZ7S4XJEA3FGJHSCVI  [HTML document, ASCII text, with CRLF lin]
+code=000 size=601  static.biligame.net/dl/resources/Generic/3U/3UWLSQXVR5UA6RCZ7S4XJEA3FGJHSCVI  [HTML document, ASCII text, with CRLF lin]
 code=404 size=636  static.biligame.net/dl/resources/Manifest/Android/manifest.json  [HTML document, ASCII text, with CRLF lin]
 code=404 size=646  static.biligame.net/resources/Generic/3U/3UWLSQXVR5UA6RCZ7S4XJEA3FGJHSCVI  [HTML document, ASCII text, with CRLF lin]
 code=404 size=618  static.biligame.net/uma/Android/manifest.json  [HTML document, ASCII text, with CRLF lin]
 code=404 size=624  static.biligame.net/umamusume/Android/manifest.json  [HTML document, ASCII text, with CRLF lin]
 === DNS ===
-155.102.176.85  static.biligame.net.w.kunlungr.com static.biligame.net
-155.102.176.82  static.biligame.net.w.kunlungr.com static.biligame.net
-155.102.176.87  static.biligame.net.w.kunlungr.com static.biligame.net
-155.102.176.88  static.biligame.net.w.kunlungr.com static.biligame.net
-155.102.176.81  static.biligame.net.w.kunlungr.com static.biligame.net
-155.102.176.83  static.biligame.net.w.kunlungr.com static.biligame.net
-155.102.176.84  static.biligame.net.w.kunlungr.com static.biligame.net
-155.102.176.86  static.biligame.net.w.kunlungr.com static.biligame.net
+163.181.60.205  static.biligame.net.w.kunlungr.com static.biligame.net
+163.181.60.202  static.biligame.net.w.kunlungr.com static.biligame.net
+163.181.60.201  static.biligame.net.w.kunlungr.com static.biligame.net
+155.102.177.57  static.biligame.net.w.kunlungr.com static.biligame.net
+163.181.60.208  static.biligame.net.w.kunlungr.com static.biligame.net
+163.181.60.206  static.biligame.net.w.kunlungr.com static.biligame.net
+163.181.60.203  static.biligame.net.w.kunlungr.com static.biligame.net
+163.181.60.204  static.biligame.net.w.kunlungr.com static.biligame.net
