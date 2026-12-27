@@ -1,0 +1,35 @@
+name: cn260-refine
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cn260-refine.yml', 'tools/cn260_refine.py']
+permissions:
+  contents: write
+defaults:
+  run:
+    shell: bash
+jobs:
+  refine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: refine layout
+        run: |
+          set -euo pipefail
+          mkdir -p outlayout
+          python3 tools/cn260_refine.py | tee refine.log
+      - name: commit
+        if: always()
+        run: |
+          git config user.name "cn-ci" && git config user.email "ci@users.noreply.github.com"
+          mkdir -p metadata-20261227
+          cp outlayout/refine.json outlayout/REFINE.md refine.log metadata-20261227/ 2>/dev/null || true
+          git add metadata-20261227 2>/dev/null || true
+          git diff --cached --quiet || (git commit -q -m "cn260: declType 交叉验证精修 mc/fc 偏移+垃圾块" && git pull --rebase origin main && git push)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cn260-refine
+          path: outlayout/
