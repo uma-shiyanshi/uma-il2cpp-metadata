@@ -1,0 +1,39 @@
+name: cn260-inspect-src
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cn260-inspect-src.yml']
+permissions: {contents: write}
+defaults: {run: {shell: bash}}
+jobs:
+  ins:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: inspect dumper source
+        env: {GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}'}
+        run: |
+          set -euo pipefail
+          mkdir -p dl ildsrc
+          gh release download v0.15.0-cn-restore -p 'cn-ildumper-patched-src.tar.gz' -D dl
+          tar -xzf dl/cn-ildumper-patched-src.tar.gz -C ildsrc
+          EX=$(find ildsrc -name Il2CppExecutor.cs | head -1)
+          SG=$(find ildsrc -name StructGenerator.cs | head -1)
+          PG=$(find ildsrc -name Program.cs -path '*Il2CppDumper*' | head -1)
+          {
+            echo "===== Il2CppExecutor.cs 160-215 ====="; sed -n '160,215p' "$EX"
+            echo "===== StructGenerator.cs 40-60 ====="; sed -n '40,60p' "$SG"
+            echo "===== StructGenerator.cs 985-1005 ====="; sed -n '985,1005p' "$SG"
+            echo "===== Program.cs 255-275 ====="; sed -n '255,275p' "$PG"
+            echo "===== csproj TFM ====="; grep -h TargetFramework $(find ildsrc -name '*.csproj') | head
+          } | tee src_inspect.txt
+      - name: commit
+        if: always()
+        run: |
+          git config user.name "cn-ci" && git config user.email "ci@users.noreply.github.com"
+          mkdir -p metadata-20261227
+          cp src_inspect.txt metadata-20261227/ 2>/dev/null || true
+          git add metadata-20261227/src_inspect.txt 2>/dev/null || true
+          git diff --cached --quiet || (git commit -q -m "cn260: dumper 崩溃点源码" && git pull --rebase origin main && git push)
