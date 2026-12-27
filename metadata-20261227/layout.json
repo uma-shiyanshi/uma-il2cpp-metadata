@@ -1,0 +1,253 @@
+{
+ "sections": {
+  "stringLiteral": {
+   "off": "0x100",
+   "size": 228408
+  },
+  "stringLiteralData": {
+   "off": "0x37d38",
+   "size": 1054260
+  },
+  "string": {
+   "off": "0x13936c",
+   "size": 9963244
+  },
+  "events": {
+   "off": "0xab9a58",
+   "size": 4872
+  },
+  "properties": {
+   "off": "0xabad60",
+   "size": 629960
+  },
+  "methods": {
+   "off": "0xb54a28",
+   "size": 7201440
+  },
+  "parameterDefaultValues": {
+   "off": "0x1232cc8",
+   "size": 141912
+  },
+  "fieldDefaultValues": {
+   "off": "0x1255720",
+   "size": 1688796
+  },
+  "fieldAndParameterDefaultValueData": {
+   "off": "0x13f1bfc",
+   "size": 1155332
+  },
+  "fieldMarshaledSizes": {
+   "off": "0x150bd00",
+   "size": 136356
+  },
+  "parameters": {
+   "off": "0x152d1a4",
+   "size": 2735076
+  },
+  "fields": {
+   "off": "0x17c8d88",
+   "size": 3209028
+  },
+  "genericParameters": {
+   "off": "0x1ad84cc",
+   "size": 27568
+  },
+  "genericParameterConstraints": {
+   "off": "0x1adf07c",
+   "size": 2800
+  },
+  "genericContainers": {
+   "off": "0x1adfb6c",
+   "size": 22064
+  },
+  "nestedTypes": {
+   "off": "0x1ae519c",
+   "size": 66776
+  },
+  "interfaces": {
+   "off": "0x1af5674",
+   "size": 51244
+  },
+  "vtableMethods": {
+   "off": "0x1b01ea0",
+   "size": 1133380
+  },
+  "interfaceOffsets": {
+   "off": "0x1c169e4",
+   "size": 193032
+  },
+  "typeDefinitions": {
+   "off": "0x1c45bec",
+   "size": 2967008
+  },
+  "images": {
+   "off": "0x1f1a1cc",
+   "size": 2960
+  },
+  "assemblies": {
+   "off": "0x1f1ad5c",
+   "size": 4736
+  },
+  "fieldRefs": {
+   "off": "0x1f1bfdc",
+   "size": 7064
+  },
+  "referencedAssemblies": {
+   "off": "0x1f1db74",
+   "size": 1652
+  },
+  "attributeData": {
+   "off": "0x1f1e1e8",
+   "size": 991920
+  },
+  "attributeDataRange": {
+   "off": "0x2010498",
+   "size": 374868
+  },
+  "unresolvedVirtualCall": {
+   "off": "0x206bcec",
+   "size": 26944
+  },
+  "unresolvedVirtualCallParameterTypes": {
+   "off": "0x207262c",
+   "size": 19360
+  },
+  "unresolvedVirtualCallParameterRanges": {
+   "off": "0x20771cc",
+   "size": 0
+  },
+  "windowsRuntimeTypeNames": {
+   "off": "0x20771cc",
+   "size": 0
+  },
+  "windowsRuntimeStrings": {
+   "off": "0x20771cc",
+   "size": 4092
+  }
+ },
+ "stride_divisibility": {
+  "typeDefinitions": {
+   "size": 2967008,
+   "divisible": {
+    "88": {
+     "ok": true,
+     "count": 33716
+    }
+   }
+  },
+  "methods": {
+   "size": 7201440,
+   "divisible": {
+    "32": {
+     "ok": true,
+     "count": 225045
+    },
+    "36": {
+     "ok": true,
+     "count": 200040
+    },
+    "40": {
+     "ok": true,
+     "count": 180036
+    },
+    "24": {
+     "ok": true,
+     "count": 300060
+    },
+    "48": {
+     "ok": true,
+     "count": 150030
+    },
+    "20": {
+     "ok": true,
+     "count": 360072
+    },
+    "16": {
+     "ok": true,
+     "count": 450090
+    }
+   }
+  },
+  "fields": {
+   "size": 3209028,
+   "divisible": {
+    "12": {
+     "ok": true,
+     "count": 267419
+    },
+    "4": {
+     "ok": true,
+     "count": 802257
+    }
+   }
+  }
+ },
+ "assume_88_32_12": {
+  "types": 33716,
+  "methods": 225045,
+  "fields": 267419,
+  "all_divisible": true
+ },
+ "method_count_offset_candidates": [],
+ "field_count_offset_candidates": [],
+ "count_offset_pairs": [],
+ "sum_by_offset": {
+  "0x0": 1014929022,
+  "0x2": 663987942,
+  "0x4": 656635757,
+  "0x6": 664156009,
+  "0x8": 1294178079,
+  "0xa": 664221939,
+  "0xc": 1579594629,
+  "0xe": 1103846324,
+  "0x10": 1657488375,
+  "0x12": 682298119,
+  "0x14": 1337726727,
+  "0x16": 664220600,
+  "0x18": 1531564795,
+  "0x1a": 1531605378,
+  "0x1c": 652922094,
+  "0x1e": 664687102,
+  "0x20": 1211137099,
+  "0x22": 774614399,
+  "0x24": 1175413799,
+  "0x26": 764213321,
+  "0x28": 1543702663,
+  "0x2a": 1543703139,
+  "0x2c": 1296246032,
+  "0x2e": 1325930334,
+  "0x30": 1414425186,
+  "0x32": 1409906883,
+  "0x34": 1344156948,
+  "0x36": 1345826760,
+  "0x38": 1083794918,
+  "0x3a": 680472638,
+  "0x3c": 1211642187,
+  "0x3e": 1230236127,
+  "0x40": 664230757,
+  "0x42": 664212802,
+  "0x44": 664195327,
+  "0x46": 664210259,
+  "0x48": 664214234,
+  "0x4a": 664250657,
+  "0x4c": 664188573,
+  "0x4e": 664188667,
+  "0x50": 715870005,
+  "0x52": 664184118,
+  "0x54": 600085879,
+  "0x56": 655501622
+ },
+ "method_token_breaks_by_offset": {
+  "0x0": 99334,
+  "0x4": 12194,
+  "0x8": 61591,
+  "0xc": 70371,
+  "0x10": 632,
+  "0x14": 67703,
+  "0x18": 53028,
+  "0x1c": 70568
+ },
+ "method_token_best": [
+  "0x10"
+ ]
+}
