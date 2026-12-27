@@ -1,0 +1,35 @@
+name: cn260-layout
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cn260-layout.yml', 'tools/cn260_layout.py']
+permissions:
+  contents: write
+defaults:
+  run:
+    shell: bash
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: derive layout
+        run: |
+          set -euo pipefail
+          ls -la metadata-20261227/global-metadata.dec.dat
+          python3 tools/cn260_layout.py | tee layout.log
+      - name: commit
+        if: always()
+        run: |
+          git config user.name "cn-ci" && git config user.email "ci@users.noreply.github.com"
+          mkdir -p metadata-20261227
+          cp outlayout/layout.json outlayout/LAYOUT.md layout.log metadata-20261227/ 2>/dev/null || true
+          git add metadata-20261227/layout.json metadata-20261227/LAYOUT.md metadata-20261227/layout.log 2>/dev/null || true
+          git diff --cached --quiet || (git commit -q -m "cn260: metadata 表布局推导" && git pull --rebase origin main && git push)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cn260-layout
+          path: outlayout/
