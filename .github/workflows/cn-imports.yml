@@ -1,0 +1,82 @@
+name: cn-imports
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cn-imports.yml']
+permissions:
+  contents: write
+defaults:
+  run:
+    shell: bash
+jobs:
+  imports:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: download APKs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p dl
+          gh release download v0.16.0-syyjsn-2.6.0 -p 'syyjsn_2.6.0.apk' -D dl || true
+          # 2.0.5 原包在 v0.14.0
+          gh release download v0.14.0 -p '*.apk' -D dl 2>/dev/null || \
+          for T in $(gh release list -L 40 | awk -F'\t' '{print $3}'); do
+            gh release download "$T" -p 'syyjsn_2.0.5*.apk' -D dl 2>/dev/null && break || true
+          done
+          ls -la dl
+      - name: analyze imports
+        run: |
+          set -euo pipefail
+          mkdir -p outimp
+          {
+          for APK in dl/*.apk; do
+            V=$(basename "$APK")
+            echo "==================== $V ===================="
+            D="work_$V"; rm -rf "$D"; mkdir -p "$D"
+            unzip -q -o "$APK" 'lib/arm64-v8a/*' -d "$D" || true
+            echo "--- lib/arm64-v8a 清单 ---"
+            ls -la "$D/lib/arm64-v8a/" 2>/dev/null
+            LM="$D/lib/arm64-v8a/libmain.so"
+            if [ -f "$LM" ]; then
+              echo "--- libmain.so DT_NEEDED ---"
+              readelf -d "$LM" | grep -E 'NEEDED|SONAME' || true
+              echo "--- libmain.so 未定义符号(UND) ---"
+              readelf --dyn-syms -W "$LM" | awk '$7=="UND"{print $8}' | sed 's/@.*//' | sort -u > "outimp/und_$V.txt"
+              wc -l "outimp/und_$V.txt"
+              echo "--- C++ 关键符号 ---"
+              grep -E '_Znwm|_Znam|_ZdlPv|_ZdaPv|__cxa|_Unwind|libcxx|_ZSt' "outimp/und_$V.txt" || echo "(无 C++ 运行时符号)"
+            fi
+            LC="$D/lib/arm64-v8a/libc++_shared.so"
+            if [ -f "$LC" ]; then
+              echo "--- libc++_shared.so 存在，导出 _Znwm? ---"
+              readelf --dyn-syms -W "$LC" | grep -E '_Znwm|_Znam|_ZdlPv' | head -5 || echo "(未导出)"
+            else
+              echo "--- libc++_shared.so 不在 APK！---"
+            fi
+          done
+          echo "==================== 2.0.5 → 2.6.0 新增导入符号 ===================="
+          U25=$(ls outimp/und_*2.0.5*.txt 2>/dev/null | head -1)
+          U26=$(ls outimp/und_*2.6.0*.txt 2>/dev/null | head -1)
+          if [ -n "$U25" ] && [ -n "$U26" ]; then
+            comm -13 "$U25" "$U26" | tee outimp/new_imports_260.txt
+            echo "新增数量: $(wc -l < outimp/new_imports_260.txt)"
+          fi
+          } 2>&1 | tee outimp/REPORT.txt
+      - name: commit
+        if: always()
+        run: |
+          git config user.name "cn-ci" && git config user.email "ci@users.noreply.github.com"
+          mkdir -p cn-imports
+          cp outimp/REPORT.txt outimp/new_imports_260.txt cn-imports/ 2>/dev/null || true
+          cp outimp/und_*.txt cn-imports/ 2>/dev/null || true
+          git add cn-imports 2>/dev/null || true
+          git diff --cached --quiet || (git commit -q -m "cn-imports: 2.0.5/2.6.0 libmain 导入符号对照" && git pull --rebase origin main && git push)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cn-imports
+          path: outimp/
