@@ -1,0 +1,12 @@
+
+__cxa_atexit
+__cxa_finalize
+__stack_chk_fail
+dlclose
+dlerror
+dlopen
+dlsym
+free
+malloc
+memcpy
+snprintf
