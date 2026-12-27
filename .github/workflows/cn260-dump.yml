@@ -1,0 +1,83 @@
+name: cn260-dump
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cn260-dump.yml']
+permissions:
+  contents: write
+defaults:
+  run:
+    shell: bash
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            6.0.x
+            8.0.x
+      - name: get patched Il2CppDumper
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p dl ild
+          gh release download v0.15.0-cn-restore -p 'cn-ildumper-patched-src.tar.gz' -D dl
+          tar -xzf dl/cn-ildumper-patched-src.tar.gz -C ild
+          find ild -name '*.csproj' | head -5
+      - name: build dumper
+        run: |
+          set -euo pipefail
+          CSPROJ=$(find ild -name 'Il2CppDumper.csproj' | head -1)
+          [ -z "$CSPROJ" ] && CSPROJ=$(find ild -name '*.csproj' | head -1)
+          echo "csproj: $CSPROJ"; grep -m1 TargetFramework "$CSPROJ" || true
+          dotnet build "$CSPROJ" -c Release --nologo -v q 2>&1 | tail -5
+      - name: run dumper on 2.6.0
+        run: |
+          set -euo pipefail
+          gunzip -c metadata-20261227/libil2cpp.dec.so.gz > libil2cpp.dec.so
+          ls -la libil2cpp.dec.so metadata-20261227/global-metadata.dec2.dat
+          DLL=$(find ild -name 'Il2CppDumper.dll' -path '*Release*' | head -1)
+          echo "dumper: $DLL"
+          mkdir -p out260dump
+          timeout 3000 dotnet "$DLL" libil2cpp.dec.so metadata-20261227/global-metadata.dec2.dat out260dump > dump.log 2>&1 || true
+          tail -25 dump.log
+          ls -la out260dump | head -20
+      - name: package + release
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p pkg
+          [ -f out260dump/dump.cs ] && tar -czf pkg/cn260-dump-cs.tar.gz -C out260dump dump.cs
+          [ -d out260dump/DummyDll ] && tar -czf pkg/cn260-dummydll.tar.gz -C out260dump DummyDll
+          [ -f out260dump/script.json ] && tar -czf pkg/cn260-script-json.tar.gz -C out260dump script.json stringliteral.json
+          [ -f out260dump/il2cpp.h ] && tar -czf pkg/cn260-il2cpp-header.tar.gz -C out260dump il2cpp.h
+          ls -la pkg
+          if ls pkg/*.tar.gz >/dev/null 2>&1; then
+            gh release create "v0.17.0-cn260-dump" pkg/*.tar.gz \
+              --title "国服 2.6.0 还原第一棒：Il2CppDumper 全套" \
+              --notes "输入：逐段解密 metadata(dec2) + XOR D4 解密 so。布局与 2.0.5 相同（99.1% owners 匹配确认），垃圾块按九补丁跳过。" || echo "release 创建失败（可能已存在）"
+          fi
+      - name: commit summary
+        if: always()
+        run: |
+          git config user.name "cn-ci" && git config user.email "ci@users.noreply.github.com"
+          mkdir -p metadata-20261227
+          tail -60 dump.log > metadata-20261227/dump.log 2>/dev/null || true
+          { echo "# 2.6.0 Il2CppDumper 产出"; ls -la out260dump 2>/dev/null; } > metadata-20261227/DUMP_STATUS.md
+          git add metadata-20261227/dump.log metadata-20261227/DUMP_STATUS.md 2>/dev/null || true
+          git diff --cached --quiet || (git commit -q -m "cn260: Il2CppDumper 2.6.0 产出状态" && git pull --rebase origin main && git push)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cn260-dump
+          path: |
+            dump.log
+            out260dump/dump.cs
+          retention-days: 14
