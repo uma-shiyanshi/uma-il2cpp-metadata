@@ -4,11 +4,11 @@
 - 验证: types=33716 methods=225045 fields=267419
 - Σmethod_count=219786513 (匹配=False)  Σfield_count=219841435 (匹配=False)
 - method token@0x14 断裂=22442
+- 有效type行=25337 垃圾行=8379  Σmc(有效)=1011241 匹配methods=False  Σfc(有效)=1152134 匹配fields=False
+- 垃圾行样本 [524, 525, 526, 527, 528, 529, 530, 531, 532, 533]
 - type 行样本: [{"i": 0, "name": 42, "ns": 9, "mc": 0, "fc": 0}, {"i": 1, "name": 51, "ns": 9, "mc": 2, "fc": 0}, {"i": 2, "name": 79, "ns": 9, "mc": 2, "fc": 0}, {"i": 3, "name": 110, "ns": 118, "mc": 7, "fc": 0}, {"i": 4, "name": 303, "ns": 118, "mc": 7, "fc": 1}, {"i": 5, "name": 414, "ns": 118, "mc": 1, "fc": 1}]
 
 ## 逐段密钥
 | 段 | key | zeros_id | zeros_xor66 |
 |---|---|---|---|
 | stringLiteral | 0x0 | 79669 | 27089 |
-| stringLiteralData | 0x66 | 3400 | 8267 |
-| string | 0x0 | 263422 | 128043 |

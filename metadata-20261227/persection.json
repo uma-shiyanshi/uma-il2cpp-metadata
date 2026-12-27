@@ -287,5 +287,23 @@
    "mc": 1,
    "fc": 1
   }
+ ],
+ "valid_type_rows": 25337,
+ "garbage_type_rows": 8379,
+ "sum_mc_valid": 1011241,
+ "sum_fc_valid": 1152134,
+ "valid_match_methods": false,
+ "valid_match_fields": false,
+ "garbage_row_sample": [
+  524,
+  525,
+  526,
+  527,
+  528,
+  529,
+  530,
+  531,
+  532,
+  533
  ]
 }
